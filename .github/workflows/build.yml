@@ -1,0 +1,21 @@
+# Tests and builds the Bedrock add-on on every push (or manually from the Actions tab).
+# The finished add-on is attached to the run as the "superloot-mcaddon" artifact.
+
+name: build
+on: [pull_request, push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: test
+        run: node bedrock/tests/test.mjs
+      - name: build
+        run: python3 bedrock/build.py build
+      - name: upload the add-on
+        uses: actions/upload-artifact@v7
+        with:
+          name: superloot-mcaddon
+          path: build/SuperLoot.mcaddon

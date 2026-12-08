@@ -1,0 +1,77 @@
+{
+  "format_version": 3,
+  "header": {
+    "name": "SuperLoot",
+    "description": "Loot chests on the surface and in large caves. Change amounts and loot quality in this pack's settings.",
+    "uuid": "fbf5a86f-7771-4735-bf81-7889e6898687",
+    "version": "1.0.1",
+    "min_engine_version": "1.26.60"
+  },
+  "modules": [
+    {
+      "description": "SuperLoot script",
+      "type": "script",
+      "language": "javascript",
+      "uuid": "05281ee8-6315-4013-af57-82dbaaba148f",
+      "version": "1.0.1",
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    }
+  ],
+  "metadata": {
+    "authors": [
+      "ZacMods"
+    ],
+    "license": "MIT"
+  },
+  "settings": [
+    {
+      "type": "label",
+      "text": "Chests in every 256x256 block area. Changes apply to areas you haven't been near yet."
+    },
+    {
+      "type": "dropdown",
+      "name": "superloot:surface_chests",
+      "text": "Surface Chests",
+      "options": [
+        { "name": "off", "text": "Off" },
+        { "name": "low", "text": "Low (0-1)" },
+        { "name": "medium", "text": "Medium (1-2)" },
+        { "name": "high", "text": "High (2-3)" }
+      ],
+      "default": "medium"
+    },
+    {
+      "type": "dropdown",
+      "name": "superloot:cave_chests",
+      "text": "Cave Chests",
+      "options": [
+        { "name": "off", "text": "Off" },
+        { "name": "low", "text": "Low (0-1)" },
+        { "name": "medium", "text": "Medium (1-2)" },
+        { "name": "high", "text": "High (2-3)" }
+      ],
+      "default": "medium"
+    },
+    {
+      "type": "dropdown",
+      "name": "superloot:loot_quality",
+      "text": "Loot Quality",
+      "options": [
+        { "name": "common", "text": "Common" },
+        { "name": "mixed", "text": "Mixed" },
+        { "name": "rare", "text": "Rare" }
+      ],
+      "default": "common"
+    },
+    {
+      "type": "label",
+      "text": "Common: everyday supplies (food, torches, coal, iron, simple tools). Mixed: mostly common, about 1 chest in 4 is rare. Rare: treasure (diamonds, enchanted gear, golden apples and more)."
+    }
+  ]
+}

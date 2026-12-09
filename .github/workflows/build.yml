@@ -1,11 +1,33 @@
-# Tests and builds the Bedrock add-on on every push (or manually from the Actions tab).
-# The finished add-on is attached to the run as the "superloot-mcaddon" artifact.
+# Builds the Java mod and the Bedrock add-on on every push (or manually from the Actions tab).
+# The finished files are attached to the run as the "SuperLoot-jar" and Bedrock add-on artifacts.
 
 name: build
-on: [pull_request, push, workflow_dispatch]
+on: [push, pull_request, workflow_dispatch]
 
 jobs:
-  build:
+  java:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build
+        run: ./gradlew build
+      - name: upload the mod jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: SuperLoot-jar
+          path: build/libs/
+
+  bedrock:
     runs-on: ubuntu-24.04
     steps:
       - name: checkout repository

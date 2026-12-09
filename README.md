@@ -1,6 +1,6 @@
 # SuperLoot
 
-A Fabric mod for **Minecraft Java 26.3** that scatters loot chests across the Overworld: on the surface and in large caves.
+A Fabric mod for **Minecraft Java 26.4** that scatters loot chests across the Overworld: on the surface and in large caves.
 
 - The world is split into **256×256 block areas** (16×16 chunks each). Every area gets 0–3 chests, depending on your setting.
 - Chests go on the **surface**: on the ground (under trees, not on top of them), or on the **sea, lake or river floor** when the spot is under water. Underwater chests are waterlogged, so there's no air bubble.
@@ -35,19 +35,19 @@ Pick **one** of these.
 ### Option A: let GitHub build it (no installs)
 1. Create a new repository on github.com and upload everything in this folder, including the hidden `.github` folder.
 2. Open the **Actions** tab. The "build" workflow runs on its own. If it doesn't, choose **build → Run workflow**.
-3. When it turns green, open the run and download **SuperLoot-jar**. Inside is `superloot-1.0.0+26.3.jar`, which is the mod. Ignore any `-sources` jar.
+3. When it turns green, open the run and download **SuperLoot-jar**. Inside is `superloot-1.0.0+26.4.jar`, which is the mod. Ignore any `-sources` jar.
 
 ### Option B: build on your computer
 1. Install **Java 25** (e.g. Microsoft Build of OpenJDK 25, or Adoptium Temurin 25).
 2. Open a terminal in this folder and run `gradlew build` (Windows) or `./gradlew build` (Mac/Linux).
-3. The mod is at `build/libs/superloot-1.0.0+26.3.jar`.
+3. The mod is at `build/libs/superloot-1.0.0+26.4.jar`.
 
 To try it in a test game, run `gradlew runClient`.
 
 ## Playing
 
-Install Fabric Loader for 26.3, then put these in your `mods` folder:
-- `superloot-1.0.0+26.3.jar`
+Install Fabric Loader for 26.4, then put these in your `mods` folder:
+- `superloot-1.0.0+26.4.jar`
 - [Fabric API](https://modrinth.com/mod/fabric-api) (required)
 - [Mod Menu](https://modrinth.com/mod/modmenu) (optional, for the settings button)
 
@@ -56,7 +56,7 @@ On a server, only the server needs SuperLoot. Players can join with an unmodded 
 ## Publishing on Modrinth
 
 1. On modrinth.com, choose **Create a project → Mod**, name it SuperLoot, and use `src/main/resources/assets/superloot/icon.png` as the icon.
-2. Upload `superloot-1.0.0+26.3.jar` as a version with loader **Fabric** and game version **26.3**.
+2. Upload `superloot-1.0.0+26.4.jar` as a version with loader **Fabric** and game version **26.4**.
 3. Add **Fabric API** as a *required* dependency and **Mod Menu** as *optional*.
 4. Set environments to: server **required**, client **optional**.
 5. The license is MIT (see `LICENSE`). Change it there and in `fabric.mod.json` if you prefer another one.
@@ -66,6 +66,19 @@ On a server, only the server needs SuperLoot. Players can join with an unmodded 
 - Mod version: `version=` in `gradle.properties`
 - Minecraft / Fabric versions: `gradle.properties`, plus `"minecraft"` in `src/main/resources/fabric.mod.json`
 - Chest rules (area size, attempts, Mixed rare chance, what counts as a large cave): constants at the top of `src/main/java/com/superloot/world/LootChestFeature.java`
+
+## Minecraft versions
+
+Each jar works with one Minecraft version (and that version's hotfixes, like 26.4.1). The jar name ends in the version it's for.
+
+| Minecraft | Branch | Jar name ends in |
+|---|---|---|
+| 26.4 | `main` | `+26.4.jar` |
+| 26.3 | `26.3` | `+26.3.jar` |
+
+To build the 26.3 version, run the build on the `26.3` branch (Actions tab → pick the branch), or check it out and run `./gradlew build`.
+
+When the next Minecraft version comes out, first copy `main` to a branch named after the current version (for example `26.4`), then update `main` to the new version. Players on older versions can keep using the older files on CurseForge/Modrinth.
 
 ---
 

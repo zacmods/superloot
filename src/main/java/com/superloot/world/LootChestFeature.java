@@ -266,7 +266,7 @@ public record LootChestFeature() implements Feature {
 			// Find the surface of this column.
 			int surface = level.getMaxY();
 
-			while (surface > level.getMinY() && isOpen(column.getBlock(surface))) {
+			while (surface > level.getMinY() && isOpenInColumn(column.getBlock(surface))) {
 				surface--;
 			}
 
@@ -276,7 +276,7 @@ public record LootChestFeature() implements Feature {
 			for (int y = level.getMinY() + 2; y <= surface - CAVE_MIN_DEPTH; y++) {
 				BlockState state = column.getBlock(y);
 
-				if (state.isAir()) {
+				if (state != null && state.isAir()) {
 					openRun++;
 
 					if (openRun >= CAVE_BOX_HEIGHT + 1) {
@@ -397,6 +397,14 @@ public record LootChestFeature() implements Feature {
 	// =====================================================================================
 
 	/** Air (including cave air) or water, i.e. space you could stand or swim in. */
+	/**
+	 * isOpen for a block from the generator's base column. Since 26.4 noise settings have no default
+	 * block, so the column leaves solid terrain as null (the surface rules fill it in later).
+	 */
+	private static boolean isOpenInColumn(BlockState state) {
+		return state != null && isOpen(state);
+	}
+
 	private static boolean isOpen(BlockState state) {
 		return state.isAir() || (state.getFluidState().is(FluidTags.WATER) && !state.isSolid());
 	}

@@ -1,0 +1,33 @@
+{
+	"superloot.options.title": "SuperLoot Settings",
+
+	"superloot.option.surface_chest_amount": "Surface Chests",
+	"superloot.option.surface_chest_amount.off": "Off",
+	"superloot.option.surface_chest_amount.off.tooltip": "No chests on the surface.",
+	"superloot.option.surface_chest_amount.low": "Low (0-1)",
+	"superloot.option.surface_chest_amount.low.tooltip": "0 or 1 surface chest in every 256x256 block area. Applies to land you haven't explored yet.",
+	"superloot.option.surface_chest_amount.medium": "Medium (1-2)",
+	"superloot.option.surface_chest_amount.medium.tooltip": "1 or 2 surface chests in every 256x256 block area. Applies to land you haven't explored yet.",
+	"superloot.option.surface_chest_amount.high": "High (2-3)",
+	"superloot.option.surface_chest_amount.high.tooltip": "2 or 3 surface chests in every 256x256 block area. Applies to land you haven't explored yet.",
+
+	"superloot.option.cave_chest_amount": "Cave Chests",
+	"superloot.option.cave_chest_amount.off": "Off",
+	"superloot.option.cave_chest_amount.off.tooltip": "No chests in caves.",
+	"superloot.option.cave_chest_amount.low": "Low (0-1)",
+	"superloot.option.cave_chest_amount.low.tooltip": "Up to 1 chest in a large cave in every 256x256 block area. Applies to land you haven't explored yet.",
+	"superloot.option.cave_chest_amount.medium": "Medium (1-2)",
+	"superloot.option.cave_chest_amount.medium.tooltip": "1 or 2 chests in large caves in every 256x256 block area. Applies to land you haven't explored yet.",
+	"superloot.option.cave_chest_amount.high": "High (2-3)",
+	"superloot.option.cave_chest_amount.high.tooltip": "2 or 3 chests in large caves in every 256x256 block area. Applies to land you haven't explored yet.",
+
+	"superloot.option.loot_quality": "Loot Quality",
+	"superloot.option.loot_quality.common": "Common",
+	"superloot.option.loot_quality.common.tooltip": "Everyday supplies: food, torches, coal, iron, simple tools. Applies to surface and cave chests.",
+	"superloot.option.loot_quality.mixed": "Mixed",
+	"superloot.option.loot_quality.mixed.tooltip": "Mostly common chests, with about 1 in 4 being a rare chest. Applies to surface and cave chests.",
+	"superloot.option.loot_quality.rare": "Rare",
+	"superloot.option.loot_quality.rare.tooltip": "Treasure: diamonds, enchanted gear, golden apples and more. Applies to surface and cave chests.",
+
+	"modmenu.descriptionTranslation.superloot": "Scatters loot chests across the Overworld surface and in large caves. Choose how many appear and how good the loot is."
+}

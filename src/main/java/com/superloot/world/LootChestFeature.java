@@ -1,0 +1,510 @@
+package com.superloot.world;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.SplittableRandom;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.mojang.serialization.MapCodec;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.RandomizableContainer;
+import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.storage.loot.LootTable;
+
+import com.superloot.SuperLoot;
+import com.superloot.config.SuperLootConfig;
+
+/**
+ * Places SuperLoot chests in the Overworld: on the surface, and in large caves.
+ *
+ * <p>The world is divided into a grid of 256x256 block areas (16x16 chunks each). For every area,
+ * a plan is worked out from the world seed: how many chests it gets and which chunk each chest is in.
+ * Because the plan depends only on the seed and the area's position, every chunk of an area agrees
+ * on the same plan, no matter what order chunks are generated in.
+ *
+ * <p>This runs once per chunk, in the last decoration step, so trees, plants and snow are already there.
+ */
+public record LootChestFeature() implements Feature {
+	public static final LootChestFeature INSTANCE = new LootChestFeature();
+	public static final MapCodec<LootChestFeature> CODEC = MapCodec.unit(INSTANCE);
+
+	/** 16 chunks x 16 blocks = 256 blocks per side. */
+	private static final int AREA_SIZE_IN_CHUNKS = 16;
+	private static final int CHUNKS_PER_AREA = AREA_SIZE_IN_CHUNKS * AREA_SIZE_IN_CHUNKS;
+
+	/** In "Mixed" loot mode, the chance a chest is a rare one. */
+	private static final double MIXED_RARE_CHANCE = 0.25;
+
+	// ---- Surface chests ----
+
+	/** How many spots to try inside the chosen chunk before giving up on a surface chest. */
+	private static final int SURFACE_ATTEMPTS = 48;
+
+	/** How far down to look from the highest block (covers deep oceans and tall trees). */
+	private static final int MAX_SCAN_DEPTH = 128;
+
+	// ---- Cave chests ----
+
+	/** How many chunks of the area are checked (cheaply) for a big cave before settling on one for each cave chest. */
+	private static final int CAVE_CANDIDATE_CHUNKS = 6;
+
+	/** A cave spot must be at least this many blocks below the surface, so it's really underground. */
+	private static final int CAVE_MIN_DEPTH = 12;
+
+	/** Room needed above the chest's floor spot, in blocks. */
+	private static final int CAVE_MIN_HEADROOM = 4;
+
+	/**
+	 * "Large cave" test: around the floor spot, a box 9 wide x 9 long x 5 tall (405 blocks)
+	 * must be at least this many blocks of open space (air or water). Narrow tunnels don't pass.
+	 */
+	private static final int CAVE_BOX_RADIUS = 4;
+	private static final int CAVE_BOX_HEIGHT = 5;
+	private static final int CAVE_MIN_OPEN_BLOCKS = 260;
+
+	/** How many floor spots get the full "large cave" test (the best one wins). */
+	private static final int CAVE_SPOTS_TO_SCORE = 40;
+
+	/** Cave plans are worked out once per area and remembered (cleared if it grows large). */
+	private static final Map<CavePlanKey, int[]> CAVE_PLANS = new ConcurrentHashMap<>();
+	private static final int CAVE_PLAN_CACHE_LIMIT = 4096;
+
+	private record CavePlanKey(long seed, int areaX, int areaZ, SuperLootConfig.ChestAmount amount) {
+	}
+
+	@Override
+	public MapCodec<LootChestFeature> codec() {
+		return CODEC;
+	}
+
+	@Override
+	public boolean place(final WorldGenLevel level, final ChunkGenerator chunkGenerator, final RandomSource random, final BlockPos origin) {
+		int chunkX = origin.getX() >> 4;
+		int chunkZ = origin.getZ() >> 4;
+		int areaX = Math.floorDiv(chunkX, AREA_SIZE_IN_CHUNKS);
+		int areaZ = Math.floorDiv(chunkZ, AREA_SIZE_IN_CHUNKS);
+		int chunkIndexInArea = Math.floorMod(chunkX, AREA_SIZE_IN_CHUNKS) + Math.floorMod(chunkZ, AREA_SIZE_IN_CHUNKS) * AREA_SIZE_IN_CHUNKS;
+
+		boolean placedAny = placeSurfaceChests(level, random, areaX, areaZ, chunkIndexInArea, chunkX, chunkZ);
+		placedAny |= placeCaveChests(level, chunkGenerator, random, areaX, areaZ, chunkIndexInArea, chunkX, chunkZ);
+		return placedAny;
+	}
+
+	// =====================================================================================
+	// Surface
+	// =====================================================================================
+
+	private static boolean placeSurfaceChests(WorldGenLevel level, RandomSource random, int areaX, int areaZ, int chunkIndexInArea, int chunkX, int chunkZ) {
+		long areaSeed = areaSeed(level.getSeed(), areaX, areaZ, 0x5355504552L); // "SUPER"
+		SplittableRandom areaRandom = new SplittableRandom(areaSeed);
+
+		SuperLootConfig.ChestAmount amount = SuperLootConfig.surfaceChestAmount();
+		int chestCount = rollCount(areaRandom, amount);
+		int[] chestChunks = pickDistinctChunks(areaRandom, chestCount);
+
+		boolean placedAny = false;
+
+		for (int i = 0; i < chestCount; i++) {
+			if (chestChunks[i] != chunkIndexInArea) {
+				continue;
+			}
+
+			SplittableRandom chestRandom = new SplittableRandom(areaSeed ^ ((i + 1) * 0x9E3779B97F4A7C15L));
+			placedAny |= tryPlaceSurfaceChest(level, random, chestRandom, chunkX << 4, chunkZ << 4);
+		}
+
+		return placedAny;
+	}
+
+	private static boolean tryPlaceSurfaceChest(WorldGenLevel level, RandomSource random, SplittableRandom chestRandom, int chunkMinX, int chunkMinZ) {
+		ResourceKey<LootTable> lootTable = chooseLootTable(chestRandom);
+
+		for (int attempt = 0; attempt < SURFACE_ATTEMPTS; attempt++) {
+			int x = chunkMinX + chestRandom.nextInt(16);
+			int z = chunkMinZ + chestRandom.nextInt(16);
+			BlockPos spot = findSurfaceSpot(level, x, z);
+
+			if (spot != null) {
+				placeChest(level, random, spot, lootTable);
+				return true;
+			}
+		}
+
+		SuperLoot.LOGGER.debug("No room for a surface chest in chunk at {}, {}", chunkMinX, chunkMinZ);
+		return false;
+	}
+
+	/**
+	 * Finds the block just above the ground at this column: on land that is the grass/sand/stone surface
+	 * (under any trees), and in water it is the sea, lake or river floor.
+	 * Returns null if the spot is no good (for example a lava lake).
+	 */
+	private static BlockPos findSurfaceSpot(WorldGenLevel level, int x, int z) {
+		int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+		int bottom = Math.max(level.getMinY(), top - MAX_SCAN_DEPTH);
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+		for (int y = top - 1; y >= bottom; y--) {
+			BlockState state = level.getBlockState(pos.set(x, y, z));
+
+			if (state.getFluidState().is(FluidTags.LAVA)) {
+				return null;
+			}
+
+			if (isGround(state)) {
+				BlockPos target = new BlockPos(x, y + 1, z);
+
+				if (target.getY() > level.getMaxY()) {
+					return null;
+				}
+
+				return canPutChestIn(level.getBlockState(target)) ? target : null;
+			}
+		}
+
+		return null;
+	}
+
+	// =====================================================================================
+	// Caves
+	// =====================================================================================
+
+	private static boolean placeCaveChests(WorldGenLevel level, ChunkGenerator generator, RandomSource random, int areaX, int areaZ, int chunkIndexInArea, int chunkX, int chunkZ) {
+		SuperLootConfig.ChestAmount amount = SuperLootConfig.caveChestAmount();
+
+		if (amount.max == 0) {
+			return false;
+		}
+
+		long areaSeed = areaSeed(level.getSeed(), areaX, areaZ, 0x434156455L); // "CAVE"
+		int[] chestChunks = cavePlan(level, generator, areaSeed, areaX, areaZ, amount);
+
+		boolean placedAny = false;
+
+		for (int i = 0; i < chestChunks.length; i++) {
+			if (chestChunks[i] != chunkIndexInArea) {
+				continue;
+			}
+
+			SplittableRandom chestRandom = new SplittableRandom(areaSeed ^ ((i + 1) * 0xD1B54A32D192ED03L));
+			placedAny |= tryPlaceCaveChest(level, random, chestRandom, chunkX << 4, chunkZ << 4);
+		}
+
+		return placedAny;
+	}
+
+	/**
+	 * Decides which chunk of the area each cave chest goes in. For each chest, a few chunks are checked
+	 * with a quick look at the terrain shape (without generating anything); the first one that seems to
+	 * have a big open cave is used. If none do, the first chunk is used anyway, since the quick look can
+	 * miss some caves.
+	 */
+	private static int[] cavePlan(WorldGenLevel level, ChunkGenerator generator, long areaSeed, int areaX, int areaZ, SuperLootConfig.ChestAmount amount) {
+		CavePlanKey key = new CavePlanKey(level.getSeed(), areaX, areaZ, amount);
+		int[] plan = CAVE_PLANS.get(key);
+
+		if (plan != null) {
+			return plan;
+		}
+
+		SplittableRandom areaRandom = new SplittableRandom(areaSeed);
+		int chestCount = rollCount(areaRandom, amount);
+		int[] candidates = pickDistinctChunks(areaRandom, chestCount * CAVE_CANDIDATE_CHUNKS);
+		plan = new int[chestCount];
+
+		RandomState randomState = level.getLevel().getChunkSource().randomState();
+
+		for (int i = 0; i < chestCount; i++) {
+			int first = i * CAVE_CANDIDATE_CHUNKS;
+			plan[i] = candidates[first];
+
+			for (int c = first; c < first + CAVE_CANDIDATE_CHUNKS; c++) {
+				int chunkX = areaX * AREA_SIZE_IN_CHUNKS + candidates[c] % AREA_SIZE_IN_CHUNKS;
+				int chunkZ = areaZ * AREA_SIZE_IN_CHUNKS + candidates[c] / AREA_SIZE_IN_CHUNKS;
+
+				if (terrainSuggestsBigCave(level, generator, randomState, chunkX, chunkZ)) {
+					plan[i] = candidates[c];
+					break;
+				}
+			}
+		}
+
+		if (CAVE_PLANS.size() > CAVE_PLAN_CACHE_LIMIT) {
+			CAVE_PLANS.clear();
+		}
+
+		CAVE_PLANS.put(key, plan);
+		return plan;
+	}
+
+	/** Quick check of a few columns of a chunk's terrain shape for a tall open space well below the surface. */
+	private static boolean terrainSuggestsBigCave(WorldGenLevel level, ChunkGenerator generator, RandomState randomState, int chunkX, int chunkZ) {
+		int[][] offsets = {{8, 8}, {3, 3}, {12, 12}, {3, 12}, {12, 3}};
+
+		for (int[] offset : offsets) {
+			int x = (chunkX << 4) + offset[0];
+			int z = (chunkZ << 4) + offset[1];
+			NoiseColumn column = generator.getBaseColumn(x, z, level, randomState);
+
+			// Find the surface of this column.
+			int surface = level.getMaxY();
+
+			while (surface > level.getMinY() && isOpen(column.getBlock(surface))) {
+				surface--;
+			}
+
+			// Look for a run of open space at least as tall as the large-cave test needs, sitting on solid ground.
+			int openRun = 0;
+
+			for (int y = level.getMinY() + 2; y <= surface - CAVE_MIN_DEPTH; y++) {
+				BlockState state = column.getBlock(y);
+
+				if (state.isAir()) {
+					openRun++;
+
+					if (openRun >= CAVE_BOX_HEIGHT + 1) {
+						return true;
+					}
+				} else {
+					openRun = 0;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	private static boolean tryPlaceCaveChest(WorldGenLevel level, RandomSource random, SplittableRandom chestRandom, int chunkMinX, int chunkMinZ) {
+		ResourceKey<LootTable> lootTable = chooseLootTable(chestRandom);
+		List<BlockPos> floors = findCaveFloors(level, chunkMinX, chunkMinZ);
+
+		// Shuffle (repeatably), then give the large-cave test to a sample of them and keep the roomiest.
+		for (int i = floors.size() - 1; i > 0; i--) {
+			int j = chestRandom.nextInt(i + 1);
+			BlockPos tmp = floors.get(i);
+			floors.set(i, floors.get(j));
+			floors.set(j, tmp);
+		}
+
+		BlockPos best = null;
+		int bestScore = CAVE_MIN_OPEN_BLOCKS - 1;
+
+		for (int i = 0; i < Math.min(floors.size(), CAVE_SPOTS_TO_SCORE); i++) {
+			BlockPos spot = floors.get(i);
+			int score = openSpaceAround(level, spot);
+
+			if (score > bestScore) {
+				bestScore = score;
+				best = spot;
+			}
+		}
+
+		if (best == null) {
+			SuperLoot.LOGGER.debug("No large cave for a chest in chunk at {}, {}", chunkMinX, chunkMinZ);
+			return false;
+		}
+
+		placeChest(level, random, best, lootTable);
+		return true;
+	}
+
+	/**
+	 * Lists cave floor spots in this chunk: an open block (air or water) sitting on solid ground,
+	 * with room above it, well below the surface. Every other column is checked to keep this quick.
+	 */
+	private static List<BlockPos> findCaveFloors(WorldGenLevel level, int chunkMinX, int chunkMinZ) {
+		List<BlockPos> floors = new ArrayList<>();
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		int minY = level.getMinY() + 2;
+
+		for (int dx = 0; dx < 16; dx += 2) {
+			for (int dz = 0; dz < 16; dz += 2) {
+				int x = chunkMinX + dx;
+				int z = chunkMinZ + dz;
+				int maxY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - CAVE_MIN_DEPTH;
+				boolean belowIsGround = false;
+
+				for (int y = minY; y <= maxY; y++) {
+					BlockState state = level.getBlockState(pos.set(x, y, z));
+
+					if (belowIsGround && canPutChestIn(state) && hasHeadroom(level, x, y, z)) {
+						floors.add(new BlockPos(x, y, z));
+					}
+
+					belowIsGround = isGround(state);
+				}
+			}
+		}
+
+		return floors;
+	}
+
+	private static boolean hasHeadroom(WorldGenLevel level, int x, int y, int z) {
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+		for (int dy = 1; dy < CAVE_MIN_HEADROOM; dy++) {
+			if (!isOpen(level.getBlockState(pos.set(x, y + dy, z)))) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/** Counts open blocks in a 9x9x5 box sitting on the floor spot. Returns 0 if there's lava nearby. */
+	private static int openSpaceAround(WorldGenLevel level, BlockPos floor) {
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		int open = 0;
+
+		for (int dy = 0; dy < CAVE_BOX_HEIGHT; dy++) {
+			for (int dx = -CAVE_BOX_RADIUS; dx <= CAVE_BOX_RADIUS; dx++) {
+				for (int dz = -CAVE_BOX_RADIUS; dz <= CAVE_BOX_RADIUS; dz++) {
+					BlockState state = level.getBlockState(pos.set(floor.getX() + dx, floor.getY() + dy, floor.getZ() + dz));
+
+					if (state.getFluidState().is(FluidTags.LAVA)) {
+						return 0;
+					}
+
+					if (isOpen(state)) {
+						open++;
+					}
+				}
+			}
+		}
+
+		return open;
+	}
+
+	// =====================================================================================
+	// Shared
+	// =====================================================================================
+
+	/** Air (including cave air) or water, i.e. space you could stand or swim in. */
+	private static boolean isOpen(BlockState state) {
+		return state.isAir() || (state.getFluidState().is(FluidTags.WATER) && !state.isSolid());
+	}
+
+	/** Solid ground a chest can sit on. Tree leaves and logs don't count, so chests end up under trees. */
+	private static boolean isGround(BlockState state) {
+		return state.isSolid()
+				&& !state.canBeReplaced()
+				&& !state.is(BlockTags.LEAVES)
+				&& !state.is(BlockTags.LOGS)
+				&& state.getFluidState().isEmpty();
+	}
+
+	/** Air, water, or soft stuff like grass, flowers, seagrass, moss carpet or a snow layer. */
+	private static boolean canPutChestIn(BlockState state) {
+		if (state.getFluidState().is(FluidTags.LAVA)) {
+			return false;
+		}
+
+		return state.isAir() || state.canBeReplaced();
+	}
+
+	private static ResourceKey<LootTable> chooseLootTable(SplittableRandom chestRandom) {
+		boolean rare = switch (SuperLootConfig.lootQuality()) {
+			case COMMON -> false;
+			case RARE -> true;
+			case MIXED -> chestRandom.nextDouble() < MIXED_RARE_CHANCE;
+		};
+		return rare ? SuperLoot.RARE_LOOT : SuperLoot.COMMON_LOOT;
+	}
+
+	private static void placeChest(WorldGenLevel level, RandomSource random, BlockPos pos, ResourceKey<LootTable> lootTable) {
+		FluidState fluid = level.getFluidState(pos);
+		boolean underWater = fluid.is(FluidTags.WATER);
+
+		BlockState chest = Blocks.CHEST.defaultBlockState()
+				.setValue(ChestBlock.FACING, Direction.Plane.HORIZONTAL.getRandomDirection(random))
+				.setValue(ChestBlock.WATERLOGGED, underWater);
+
+		level.setBlock(pos, chest, Block.UPDATE_CLIENTS);
+		RandomizableContainer.setBlockEntityLootTable(level, random, pos, lootTable);
+
+		removeUnsupportedBlocksAbove(level, pos);
+
+		SuperLoot.LOGGER.debug("Placed {} chest at {}", lootTable == SuperLoot.RARE_LOOT ? "rare" : "common", pos);
+	}
+
+	/**
+	 * If the chest replaced the bottom of a tall plant (tall grass, kelp, sugar cane...),
+	 * remove the floating part above it, leaving water behind where there was water.
+	 */
+	private static void removeUnsupportedBlocksAbove(WorldGenLevel level, BlockPos chestPos) {
+		BlockPos.MutableBlockPos pos = chestPos.mutable();
+
+		for (int i = 0; i < 64; i++) {
+			pos.move(Direction.UP);
+
+			if (pos.getY() > level.getMaxY()) {
+				return;
+			}
+
+			BlockState state = level.getBlockState(pos);
+
+			if (state.isAir() || state.canSurvive(level, pos)) {
+				return;
+			}
+
+			level.setBlock(pos, state.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS);
+		}
+	}
+
+	private static int rollCount(SplittableRandom random, SuperLootConfig.ChestAmount amount) {
+		return amount.min + random.nextInt(amount.max - amount.min + 1);
+	}
+
+	/** Picks a different chunk (0-255 within the area) for each entry, so chests are spread out. */
+	private static int[] pickDistinctChunks(SplittableRandom random, int count) {
+		int[] chunks = new int[Math.min(count, CHUNKS_PER_AREA)];
+
+		for (int i = 0; i < chunks.length; i++) {
+			int candidate;
+			boolean taken;
+
+			do {
+				candidate = random.nextInt(CHUNKS_PER_AREA);
+				taken = false;
+
+				for (int j = 0; j < i; j++) {
+					if (chunks[j] == candidate) {
+						taken = true;
+						break;
+					}
+				}
+			} while (taken);
+
+			chunks[i] = candidate;
+		}
+
+		return chunks;
+	}
+
+	private static long areaSeed(long worldSeed, int areaX, int areaZ, long salt) {
+		long seed = worldSeed ^ salt;
+		seed ^= areaX * 0x632BE59BD9B4E019L;
+		seed ^= areaZ * 0x85157AF5L;
+		// Final mix (from SplitMix64) so neighbouring areas get unrelated plans.
+		seed = (seed ^ (seed >>> 30)) * 0xBF58476D1CE4E5B9L;
+		seed = (seed ^ (seed >>> 27)) * 0x94D049BB133111EBL;
+		return seed ^ (seed >>> 31);
+	}
+}

@@ -37,7 +37,7 @@ public final class SuperLoot implements ModInitializer {
 		SuperLootConfig.load();
 
 		// The feature type that does the actual chest placement.
-		Registry.register(BuiltInRegistries.FEATURE_TYPE, id("loot_chests"), LootChestFeature.CODEC);
+		Registry.register(BuiltInRegistries.FEATURE, id("loot_chests"), LootChestFeature.INSTANCE);
 
 		// Run it in every Overworld biome, in the last decoration step (after trees, plants and snow),
 		// so chests sit on the finished surface.

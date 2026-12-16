@@ -6,8 +6,6 @@ import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.mojang.serialization.MapCodec;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
@@ -25,6 +23,8 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.loot.LootTable;
 
@@ -41,9 +41,8 @@ import com.superloot.config.SuperLootConfig;
  *
  * <p>This runs once per chunk, in the last decoration step, so trees, plants and snow are already there.
  */
-public record LootChestFeature() implements Feature {
+public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 	public static final LootChestFeature INSTANCE = new LootChestFeature();
-	public static final MapCodec<LootChestFeature> CODEC = MapCodec.unit(INSTANCE);
 
 	/** 16 chunks x 16 blocks = 256 blocks per side. */
 	private static final int AREA_SIZE_IN_CHUNKS = 16;
@@ -89,13 +88,17 @@ public record LootChestFeature() implements Feature {
 	private record CavePlanKey(long seed, int areaX, int areaZ, SuperLootConfig.ChestAmount amount) {
 	}
 
-	@Override
-	public MapCodec<LootChestFeature> codec() {
-		return CODEC;
+	// Before 26.3 a feature is a class that takes its configuration codec.
+	public LootChestFeature() {
+		super(NoneFeatureConfiguration.CODEC);
 	}
 
 	@Override
-	public boolean place(final WorldGenLevel level, final ChunkGenerator chunkGenerator, final RandomSource random, final BlockPos origin) {
+	public boolean place(final FeaturePlaceContext<NoneFeatureConfiguration> context) {
+		final WorldGenLevel level = context.level();
+		final ChunkGenerator chunkGenerator = context.chunkGenerator();
+		final RandomSource random = context.random();
+		final BlockPos origin = context.origin();
 		int chunkX = origin.getX() >> 4;
 		int chunkZ = origin.getZ() >> 4;
 		int areaX = Math.floorDiv(chunkX, AREA_SIZE_IN_CHUNKS);

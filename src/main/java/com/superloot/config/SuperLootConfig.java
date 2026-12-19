@@ -12,7 +12,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 
 import com.superloot.SuperLoot;
 
@@ -82,7 +82,7 @@ public final class SuperLootConfig {
 	}
 
 	private static Path path() {
-		return FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
+		return FMLPaths.CONFIGDIR.get().resolve(FILE_NAME);
 	}
 
 	public static void load() {

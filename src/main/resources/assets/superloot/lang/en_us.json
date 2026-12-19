@@ -27,7 +27,5 @@
 	"superloot.option.loot_quality.mixed": "Mixed",
 	"superloot.option.loot_quality.mixed.tooltip": "Mostly common chests, with about 1 in 4 being a rare chest. Applies to surface and cave chests.",
 	"superloot.option.loot_quality.rare": "Rare",
-	"superloot.option.loot_quality.rare.tooltip": "Treasure: diamonds, enchanted gear, golden apples and more. Applies to surface and cave chests.",
-
-	"modmenu.descriptionTranslation.superloot": "Scatters loot chests across the Overworld surface and in large caves. Choose how many appear and how good the loot is."
+	"superloot.option.loot_quality.rare.tooltip": "Treasure: diamonds, enchanted gear, golden apples and more. Applies to surface and cave chests."
 }

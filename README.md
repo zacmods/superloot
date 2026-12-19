@@ -1,6 +1,6 @@
 # SuperLoot
 
-A Fabric mod for **Minecraft Java 26.1** that scatters loot chests across the Overworld: on the surface and in large caves.
+A NeoForge mod for **Minecraft Java 26.1** that scatters loot chests across the Overworld: on the surface and in large caves.
 
 - The world is split into **256×256 block areas** (16×16 chunks each). Every area gets 0–3 chests, depending on your setting.
 - Chests go on the **surface**: on the ground (under trees, not on top of them), or on the **sea, lake or river floor** when the spot is under water. Underwater chests are waterlogged, so there's no air bubble.
@@ -11,7 +11,7 @@ A Fabric mod for **Minecraft Java 26.1** that scatters loot chests across the Ov
 
 ## Settings
 
-Open them from **Mods → SuperLoot → (settings button)**. This needs [Mod Menu](https://www.curseforge.com/minecraft/mc-mods/modmenu) installed. You can also edit `config/superloot.json` directly, which is also how you change settings on a dedicated server.
+Open them from **Mods → SuperLoot → Config**. You can also edit `config/superloot.json` directly, which is also how you change settings on a dedicated server.
 
 | Setting | Options |
 |---|---|
@@ -35,36 +35,33 @@ Pick **one** of these.
 ### Option A: let GitHub build it (no installs)
 1. Create a new repository on github.com and upload everything in this folder, including the hidden `.github` folder.
 2. Open the **Actions** tab. The "build" workflow runs on its own. If it doesn't, choose **build → Run workflow**.
-3. When it turns green, open the run and download **SuperLoot-jar**. Inside is `superloot-1.0.0+26.1.jar`, which is the mod. Ignore any `-sources` jar.
+3. When it turns green, open the run and download **SuperLoot-NeoForge-jar**. Inside is `superloot-neoforge-1.0.0+26.1.jar`, which is the mod. Ignore any `-sources` jar.
 
 ### Option B: build on your computer
 1. Install **Java 25** (e.g. Microsoft Build of OpenJDK 25, or Adoptium Temurin 25).
 2. Open a terminal in this folder and run `gradlew build` (Windows) or `./gradlew build` (Mac/Linux).
-3. The mod is at `build/libs/superloot-1.0.0+26.1.jar`.
+3. The mod is at `build/libs/superloot-neoforge-1.0.0+26.1.jar`.
 
 To try it in a test game, run `gradlew runClient`.
 
 ## Playing
 
-Install Fabric Loader for 26.1, then put these in your `mods` folder:
-- `superloot-1.0.0+26.1.jar`
-- [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api) (required)
-- [Mod Menu](https://www.curseforge.com/minecraft/mc-mods/modmenu) (optional, for the settings button)
+Install NeoForge for 26.1, 26.1.1 and 26.1.2 (26.1.0.19-beta or newer), then put `superloot-neoforge-1.0.0+26.1.jar` in your `mods` folder. Nothing else is needed.
 
-On a server, only the server needs SuperLoot. Players can join with an unmodded client.
+On a server, only the server needs SuperLoot. Players don't need to install it.
 
 ## Publishing on CurseForge
 
 1. Name the project SuperLoot and use `src/main/resources/assets/superloot/icon.png` as the logo.
-2. Upload `superloot-1.0.0+26.1.jar` as a new file. Set the mod loader to **Fabric** and the game version to **26.1**.
-3. Add **Fabric API** as a *required* dependency and **Mod Menu** as *optional*.
+2. Upload `superloot-neoforge-1.0.0+26.1.jar` as a new file. Set the mod loader to **NeoForge** and the game version to **26.1**.
+3. No dependencies are needed (leave out Fabric API and Mod Menu).
 4. Say that the server needs the mod and that it is optional for players.
-5. The license is MIT (see `LICENSE`). Change it there and in `fabric.mod.json` if you prefer another one.
+5. The license is MIT (see `LICENSE`). Change it there and in `src/main/resources/META-INF/neoforge.mods.toml` if you prefer another one.
 
 ## Changing the version or names
 
-- Mod version: `version=` in `gradle.properties`
-- Minecraft / Fabric versions: `gradle.properties`, plus `"minecraft"` in `src/main/resources/fabric.mod.json`
+- Mod version: `mod_version=` in `gradle.properties`
+- Minecraft / NeoForge versions: `gradle.properties`
 - Chest rules (area size, attempts, Mixed rare chance, what counts as a large cave): constants at the top of `src/main/java/com/superloot/world/LootChestFeature.java`
 
 ---
@@ -117,3 +114,14 @@ The spot rules are the Java ones:
 ## License
 
 MIT, see `LICENSE`.
+
+## Minecraft versions
+
+Each NeoForge jar works with one Minecraft version and its hotfixes. The Fabric version is on the `main`, `26.3`, `26.2` and `26.1` branches.
+
+| Minecraft | Branch | Jar |
+|---|---|---|
+| 26.4 and 26.4.1 | `neoforge-26.4` | `superloot-neoforge-1.0.0+26.4.jar` |
+| 26.3 | `neoforge-26.3` | `superloot-neoforge-1.0.0+26.3.jar` |
+| 26.2 | `neoforge-26.2` | `superloot-neoforge-1.0.0+26.2.jar` |
+| 26.1, 26.1.1 and 26.1.2 | `neoforge-26.1` | `superloot-neoforge-1.0.0+26.1.jar` |

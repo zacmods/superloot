@@ -16,7 +16,7 @@ import com.superloot.config.SuperLootConfig;
 import com.superloot.config.SuperLootConfig.ChestAmount;
 import com.superloot.config.SuperLootConfig.LootQuality;
 
-/** The SuperLoot settings page, opened from the Mods screen (Mod Menu). */
+/** The SuperLoot settings page, opened from the Mods screen. */
 public class SuperLootSettingsScreen extends OptionsSubScreen {
 	public SuperLootSettingsScreen(Screen previous) {
 		super(previous, Minecraft.getInstance().options, Component.translatable("superloot.options.title"));

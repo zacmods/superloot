@@ -82,6 +82,8 @@ jobs:
           ./gradlew -Pneo_version=${{ matrix.neo }} classes --console=plain -q
           mkdir -p run
           printf "onboardAccessibility:false\nnarrator:0\nsoundCategory_master:0.0\npreferredGraphicsBackend:opengl\npauseOnLostFocus:false\ntutorialStep:none\n" > run/options.txt
+          # NeoForge's loading splash needs an sRGB screen, which the virtual display doesn't have.
+          mkdir -p run/config && echo 'earlyWindowControl = false' > run/config/fml.toml
           Xvfb :99 -screen 0 1280x720x24 > xvfb.log 2>&1 &
           sleep 2
           (timeout -k 30 900 ./gradlew -Pneo_version=${{ matrix.neo }} runClient --console=plain > client.log 2>&1; echo "BOOT-TEST EXIT $?" >> client.log) &

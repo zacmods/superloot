@@ -79,6 +79,8 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           DISPLAY: ':99'
+          # The test machine has no graphics card; this lets the game draw with the processor instead.
+          JAVA_TOOL_OPTIONS: -Drenderpearl.vulkan.allowcpudevice=true
         run: |
           chmod +x gradlew
           ./gradlew -Pneo_version=${{ matrix.neo }} classes --console=plain -q
@@ -86,8 +88,6 @@ jobs:
           echo "CODE FINGERPRINT $(find build/classes -name '*.class' | sort | xargs sha256sum | sha256sum | cut -c1-16)"
           mkdir -p run
           printf "onboardAccessibility:false\nnarrator:0\nsoundCategory_master:0.0\npreferredGraphicsBackend:opengl\npauseOnLostFocus:false\ntutorialStep:none\n" > run/options.txt
-          # NeoForge's loading splash needs an sRGB screen, which the virtual display doesn't have.
-          mkdir -p run/config && echo 'earlyWindowControl = false' > run/config/fml.toml
           Xvfb :99 -screen 0 1280x720x24 > xvfb.log 2>&1 &
           sleep 2
           (timeout -k 30 900 ./gradlew -Pneo_version=${{ matrix.neo }} runClient --console=plain > client.log 2>&1; echo "BOOT-TEST EXIT $?" >> client.log) &

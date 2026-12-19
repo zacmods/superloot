@@ -1,65 +1,57 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'java-library'
+	id 'net.neoforged.moddev' version "${moddev_version}"
 }
 
-version = project.version
-group = project.group
+version = project.mod_version
+group = project.mod_group
 
 base {
 	archivesName = project.archives_base_name
 }
 
-repositories {
-	// Mod Menu is pulled from Modrinth's Maven, only to compile the settings-button hook.
-	exclusiveContent {
-		forRepository {
-			maven {
-				name = 'Modrinth'
-				url = 'https://api.modrinth.com/maven'
-			}
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+neoForge {
+	version = project.neo_version
+
+	runs {
+		client {
+			client()
 		}
-		filter {
-			includeGroup 'maven.modrinth'
+		server {
+			server()
+			programArgument '--nogui'
+		}
+		configureEach {
+			// Shows SuperLoot's "Placed ... chest at ..." messages when testing.
+			logLevel = org.slf4j.event.Level.DEBUG
 		}
 	}
-}
-
-loom {
-	splitEnvironmentSourceSets()
 
 	mods {
-		"superloot" {
-			sourceSet sourceSets.main
-			sourceSet sourceSets.client
+		superloot {
+			sourceSet(sourceSets.main)
 		}
 	}
-}
-
-dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-
-	// Optional: lets players open SuperLoot's settings from the Mods screen.
-	clientCompileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
 }
 
 processResources {
-	def version = project.version
-	inputs.property "version", version
+	def props = [
+		version: project.mod_version,
+		minecraft_range: project.minecraft_range,
+		neo_min_version: project.neo_min_version
+	]
+	inputs.properties props
 
-	filesMatching("fabric.mod.json") {
-		expand "version": version
+	filesMatching("META-INF/neoforge.mods.toml") {
+		expand props
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
-}
-
-java {
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
+	options.encoding = 'UTF-8'
+	options.release = 25
 }
 
 jar {

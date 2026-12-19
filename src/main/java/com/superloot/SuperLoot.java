@@ -1,20 +1,20 @@
 package com.superloot;
 
+import com.mojang.serialization.MapCodec;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.levelgen.GenerationStep;
-import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.storage.loot.LootTable;
 
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
-import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 import com.superloot.config.SuperLootConfig;
 import com.superloot.world.LootChestFeature;
@@ -23,29 +23,25 @@ import com.superloot.world.LootChestFeature;
  * SuperLoot: scatters 0-3 loot chests across every 256x256 block area of the Overworld surface
  * (on land, or on the sea floor when the spot is under water), plus 0-3 more in large caves.
  */
-public final class SuperLoot implements ModInitializer {
+@Mod(SuperLoot.MOD_ID)
+public final class SuperLoot {
 	public static final String MOD_ID = "superloot";
 	public static final Logger LOGGER = LoggerFactory.getLogger("SuperLoot");
 
 	public static final ResourceKey<LootTable> COMMON_LOOT = lootTable("chests/common");
 	public static final ResourceKey<LootTable> RARE_LOOT = lootTable("chests/rare");
 
-	public static final ResourceKey<PlacedFeature> LOOT_CHESTS_PLACED = ResourceKey.create(Registries.PLACED_FEATURE, id("loot_chests"));
+	// The feature type that does the actual chest placement. It is added to every Overworld biome, in the last
+	// decoration step (after trees, plants and snow), by data/superloot/neoforge/biome_modifier/loot_chests.json.
+	private static final DeferredRegister<MapCodec<? extends Feature>> FEATURES = DeferredRegister.create(BuiltInRegistries.FEATURE_TYPE, MOD_ID);
 
-	@Override
-	public void onInitialize() {
+	static {
+		FEATURES.register("loot_chests", () -> LootChestFeature.CODEC);
+	}
+
+	public SuperLoot(IEventBus modBus) {
 		SuperLootConfig.load();
-
-		// The feature type that does the actual chest placement.
-		Registry.register(BuiltInRegistries.FEATURE_TYPE, id("loot_chests"), LootChestFeature.CODEC);
-
-		// Run it in every Overworld biome, in the last decoration step (after trees, plants and snow),
-		// so chests sit on the finished surface.
-		BiomeModifications.addFeature(
-				BiomeSelectors.foundInOverworld(),
-				GenerationStep.Decoration.TOP_LAYER_MODIFICATION,
-				LOOT_CHESTS_PLACED
-		);
+		FEATURES.register(modBus);
 
 		LOGGER.info("SuperLoot ready: surface chests = {}, cave chests = {}, loot quality = {}",
 				SuperLootConfig.surfaceChestAmount(), SuperLootConfig.caveChestAmount(), SuperLootConfig.lootQuality());

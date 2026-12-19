@@ -11,7 +11,7 @@ A Fabric mod for **Minecraft Java 26.1** that scatters loot chests across the Ov
 
 ## Settings
 
-Open them from **Mods → SuperLoot → (settings button)**. This needs [Mod Menu](https://modrinth.com/mod/modmenu) installed. You can also edit `config/superloot.json` directly, which is also how you change settings on a dedicated server.
+Open them from **Mods → SuperLoot → (settings button)**. This needs [Mod Menu](https://www.curseforge.com/minecraft/mc-mods/modmenu) installed. You can also edit `config/superloot.json` directly, which is also how you change settings on a dedicated server.
 
 | Setting | Options |
 |---|---|
@@ -48,17 +48,17 @@ To try it in a test game, run `gradlew runClient`.
 
 Install Fabric Loader for 26.1, then put these in your `mods` folder:
 - `superloot-1.0.0+26.1.jar`
-- [Fabric API](https://modrinth.com/mod/fabric-api) (required)
-- [Mod Menu](https://modrinth.com/mod/modmenu) (optional, for the settings button)
+- [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api) (required)
+- [Mod Menu](https://www.curseforge.com/minecraft/mc-mods/modmenu) (optional, for the settings button)
 
 On a server, only the server needs SuperLoot. Players can join with an unmodded client.
 
-## Publishing on Modrinth
+## Publishing on CurseForge
 
-1. On modrinth.com, choose **Create a project → Mod**, name it SuperLoot, and use `src/main/resources/assets/superloot/icon.png` as the icon.
-2. Upload `superloot-1.0.0+26.1.jar` as a version with loader **Fabric** and game version **26.3**.
+1. Name the project SuperLoot and use `src/main/resources/assets/superloot/icon.png` as the logo.
+2. Upload `superloot-1.0.0+26.1.jar` as a new file. Set the mod loader to **Fabric** and the game version to **26.1**.
 3. Add **Fabric API** as a *required* dependency and **Mod Menu** as *optional*.
-4. Set environments to: server **required**, client **optional**.
+4. Say that the server needs the mod and that it is optional for players.
 5. The license is MIT (see `LICENSE`). Change it there and in `fabric.mod.json` if you prefer another one.
 
 ## Changing the version or names

@@ -1,6 +1,6 @@
 plugins {
-	id 'java-library'
-	id 'net.neoforged.moddev' version "${moddev_version}"
+	id 'java'
+	id 'net.minecraftforge.gradle' version '[7.0.17,8)'
 }
 
 version = project.mod_version
@@ -10,41 +10,47 @@ base {
 	archivesName = project.archives_base_name
 }
 
+// Minecraft 26.1 and newer ship Java 25 to players.
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
-neoForge {
-	version = project.neo_version
-
+minecraft {
 	runs {
-		client {
-			client()
-		}
-		server {
-			server()
-			programArgument '--nogui'
-		}
 		configureEach {
+			workingDir = layout.projectDirectory.dir('run')
 			// Shows SuperLoot's "Placed ... chest at ..." messages when testing.
-			logLevel = org.slf4j.event.Level.DEBUG
+			systemProperty 'forge.logging.console.level', 'debug'
 		}
-	}
 
-	mods {
-		superloot {
-			sourceSet(sourceSets.main)
+		register('client')
+
+		register('server') {
+			args '--nogui'
 		}
 	}
+}
+
+repositories {
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+}
+
+dependencies {
+	// forge_version is what the mod is built against (Minecraft version - Forge version).
+	implementation minecraft.dependency("net.minecraftforge:forge:${project.forge_version}".toString())
 }
 
 processResources {
 	def props = [
 		version: project.mod_version,
 		minecraft_range: project.minecraft_range,
-		neo_min_version: project.neo_min_version
+		forge_min_version: project.forge_min_version,
+		forge_min_major: project.forge_min_version.tokenize('.')[0]
 	]
 	inputs.properties props
 
-	filesMatching("META-INF/neoforge.mods.toml") {
+	filesMatching("META-INF/mods.toml") {
 		expand props
 	}
 }

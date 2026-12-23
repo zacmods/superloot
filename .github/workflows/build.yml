@@ -1,5 +1,5 @@
 # Builds the Java mod and the Bedrock add-on on every push (or manually from the Actions tab).
-# The finished files are attached to the run as the "SuperLoot-NeoForge-jar" and Bedrock add-on artifacts.
+# The finished files are attached to the run as the "SuperLoot-Forge-jar" and Bedrock add-on artifacts.
 
 name: build
 on: [push, pull_request, workflow_dispatch]
@@ -24,12 +24,12 @@ jobs:
       - name: show what is in the jar
         run: |
           ls -l build/libs
-          unzip -l build/libs/superloot-neoforge-*.jar
-          unzip -p build/libs/superloot-neoforge-*.jar META-INF/neoforge.mods.toml
+          unzip -l build/libs/superloot-forge-*.jar
+          unzip -p build/libs/superloot-forge-*.jar META-INF/mods.toml
       - name: upload the mod jar
         uses: actions/upload-artifact@v7
         with:
-          name: SuperLoot-NeoForge-jar
+          name: SuperLoot-Forge-jar
           path: build/libs/
 
   bedrock:

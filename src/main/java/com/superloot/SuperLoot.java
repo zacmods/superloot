@@ -3,17 +3,19 @@ package com.superloot;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.storage.loot.LootTable;
 
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.registries.DeferredRegister;
 
+import com.superloot.client.SuperLootClient;
 import com.superloot.config.SuperLootConfig;
 import com.superloot.world.LootChestFeature;
 
@@ -30,16 +32,20 @@ public final class SuperLoot {
 	public static final ResourceKey<LootTable> RARE_LOOT = lootTable("chests/rare");
 
 	// The feature type that does the actual chest placement. It is added to every Overworld biome, in the last
-	// decoration step (after trees, plants and snow), by data/superloot/neoforge/biome_modifier/loot_chests.json.
-	private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(BuiltInRegistries.FEATURE, MOD_ID);
+	// decoration step (after trees, plants and snow), by data/superloot/forge/biome_modifier/loot_chests.json.
+	private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, MOD_ID);
 
 	static {
 		FEATURES.register("loot_chests", () -> LootChestFeature.INSTANCE);
 	}
 
-	public SuperLoot(IEventBus modBus) {
+	public SuperLoot(FMLJavaModLoadingContext context) {
 		SuperLootConfig.load();
-		FEATURES.register(modBus);
+		FEATURES.register(context.getModBusGroup());
+
+		if (FMLEnvironment.dist == Dist.CLIENT) {
+			SuperLootClient.register(context);
+		}
 
 		LOGGER.info("SuperLoot ready: surface chests = {}, cave chests = {}, loot quality = {}",
 				SuperLootConfig.surfaceChestAmount(), SuperLootConfig.caveChestAmount(), SuperLootConfig.lootQuality());

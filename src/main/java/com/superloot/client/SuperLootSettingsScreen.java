@@ -1,37 +1,59 @@
 package com.superloot.client;
 
-import java.util.Arrays;
 import java.util.Locale;
+import java.util.function.Consumer;
 
-import com.mojang.serialization.Codec;
-
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.OptionInstance;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.options.OptionsSubScreen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 import com.superloot.config.SuperLootConfig;
 import com.superloot.config.SuperLootConfig.ChestAmount;
 import com.superloot.config.SuperLootConfig.LootQuality;
 
-/** The SuperLoot settings page, opened from the Mods screen. */
-public class SuperLootSettingsScreen extends OptionsSubScreen {
+/**
+ * The SuperLoot settings page, opened from the Mods screen. Minecraft before 1.21 has no ready-made
+ * options list screen for mods to reuse, so this one lays out its own buttons.
+ */
+public class SuperLootSettingsScreen extends Screen {
+	private final Screen previous;
+
 	public SuperLootSettingsScreen(Screen previous) {
-		super(previous, Minecraft.getInstance().options, Component.translatable("superloot.options.title"));
+		super(Component.translatable("superloot.options.title"));
+		this.previous = previous;
 	}
 
 	@Override
-	protected void addOptions() {
-		if (this.list != null) {
-			this.list.addBig(enumOption("superloot.option.surface_chest_amount", ChestAmount.class,
-					SuperLootConfig.surfaceChestAmount(), SuperLootConfig::setSurfaceChestAmount));
-			this.list.addBig(enumOption("superloot.option.cave_chest_amount", ChestAmount.class,
-					SuperLootConfig.caveChestAmount(), SuperLootConfig::setCaveChestAmount));
-			this.list.addBig(enumOption("superloot.option.loot_quality", LootQuality.class,
-					SuperLootConfig.lootQuality(), SuperLootConfig::setLootQuality));
-		}
+	protected void init() {
+		int x = this.width / 2 - 155;
+		int y = this.height / 6;
+
+		this.addRenderableWidget(cycle("superloot.option.surface_chest_amount", ChestAmount.values(),
+				SuperLootConfig.surfaceChestAmount(), SuperLootConfig::setSurfaceChestAmount, x, y));
+		this.addRenderableWidget(cycle("superloot.option.cave_chest_amount", ChestAmount.values(),
+				SuperLootConfig.caveChestAmount(), SuperLootConfig::setCaveChestAmount, x, y + 24));
+		this.addRenderableWidget(cycle("superloot.option.loot_quality", LootQuality.values(),
+				SuperLootConfig.lootQuality(), SuperLootConfig::setLootQuality, x, y + 48));
+
+		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose())
+				.bounds(this.width / 2 - 100, this.height - 27, 200, 20)
+				.build());
+	}
+
+	@Override
+	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		// Screen.render draws the background first.
+		super.render(graphics, mouseX, mouseY, partialTick);
+		graphics.drawCenteredString(this.font, this.title, this.width / 2, 15, 0xFFFFFF);
+	}
+
+	@Override
+	public void onClose() {
+		this.minecraft.setScreen(this.previous);
 	}
 
 	@Override
@@ -40,19 +62,12 @@ public class SuperLootSettingsScreen extends OptionsSubScreen {
 		SuperLootConfig.save();
 	}
 
-	private static <E extends Enum<E>> OptionInstance<E> enumOption(String key, Class<E> type, E current, java.util.function.Consumer<E> setter) {
-		E[] values = type.getEnumConstants();
-
-		return new OptionInstance<>(
-				key,
-				value -> Tooltip.create(Component.translatable(valueKey(key, value) + ".tooltip")),
-				(caption, value) -> Component.translatable(valueKey(key, value)),
-				new OptionInstance.Enum<>(Arrays.asList(values), Codec.STRING.xmap(
-						name -> Enum.valueOf(type, name.toUpperCase(Locale.ROOT)),
-						value -> value.name().toLowerCase(Locale.ROOT))),
-				current,
-				setter::accept
-		);
+	private static <E extends Enum<E>> CycleButton<E> cycle(String key, E[] values, E current, Consumer<E> setter, int x, int y) {
+		return CycleButton.<E>builder(value -> Component.translatable(valueKey(key, value)))
+				.withValues(values)
+				.withInitialValue(current)
+				.withTooltip(value -> Tooltip.create(Component.translatable(valueKey(key, value) + ".tooltip")))
+				.create(x, y, 310, 20, Component.translatable(key), (button, value) -> setter.accept(value));
 	}
 
 	private static String valueKey(String key, Enum<?> value) {

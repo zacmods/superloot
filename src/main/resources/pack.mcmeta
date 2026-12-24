@@ -1,7 +1,6 @@
 {
   "pack": {
     "description": "SuperLoot resources",
-    "min_format": 101,
-    "max_format": 101
+    "pack_format": 26
   }
 }

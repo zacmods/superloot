@@ -161,7 +161,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 	 */
 	private static BlockPos findSurfaceSpot(WorldGenLevel level, int x, int z) {
 		int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-		int bottom = Math.max(level.getMinY(), top - MAX_SCAN_DEPTH);
+		int bottom = Math.max(level.getMinBuildHeight(), top - MAX_SCAN_DEPTH);
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
 		for (int y = top - 1; y >= bottom; y--) {
@@ -174,7 +174,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 			if (isGround(state)) {
 				BlockPos target = new BlockPos(x, y + 1, z);
 
-				if (target.getY() > level.getMaxY()) {
+				if (target.getY() > (level.getMaxBuildHeight() - 1)) {
 					return null;
 				}
 
@@ -267,16 +267,16 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 			NoiseColumn column = generator.getBaseColumn(x, z, level, randomState);
 
 			// Find the surface of this column.
-			int surface = level.getMaxY();
+			int surface = (level.getMaxBuildHeight() - 1);
 
-			while (surface > level.getMinY() && isOpen(column.getBlock(surface))) {
+			while (surface > level.getMinBuildHeight() && isOpen(column.getBlock(surface))) {
 				surface--;
 			}
 
 			// Look for a run of open space at least as tall as the large-cave test needs, sitting on solid ground.
 			int openRun = 0;
 
-			for (int y = level.getMinY() + 2; y <= surface - CAVE_MIN_DEPTH; y++) {
+			for (int y = level.getMinBuildHeight() + 2; y <= surface - CAVE_MIN_DEPTH; y++) {
 				BlockState state = column.getBlock(y);
 
 				if (state.isAir()) {
@@ -335,7 +335,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 	private static List<BlockPos> findCaveFloors(WorldGenLevel level, int chunkMinX, int chunkMinZ) {
 		List<BlockPos> floors = new ArrayList<>();
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-		int minY = level.getMinY() + 2;
+		int minY = level.getMinBuildHeight() + 2;
 
 		for (int dx = 0; dx < 16; dx += 2) {
 			for (int dz = 0; dz < 16; dz += 2) {
@@ -457,7 +457,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 		for (int i = 0; i < 64; i++) {
 			pos.move(Direction.UP);
 
-			if (pos.getY() > level.getMaxY()) {
+			if (pos.getY() > (level.getMaxBuildHeight() - 1)) {
 				return;
 			}
 

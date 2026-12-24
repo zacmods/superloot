@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Only used by the boot test: prints SuperLoot's debug messages ("Placed ... chest at ...") to the console. -->
+<Configuration>
+	<Appenders>
+		<Console name="SuperLootBootTest" target="SYSTEM_OUT">
+			<PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level] (%logger) %msg%n"/>
+		</Console>
+	</Appenders>
+	<Loggers>
+		<Logger name="SuperLoot" level="debug" additivity="false">
+			<AppenderRef ref="SuperLootBootTest"/>
+		</Logger>
+	</Loggers>
+</Configuration>

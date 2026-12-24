@@ -4,6 +4,11 @@
 name: build
 on: [push, pull_request, workflow_dispatch]
 
+# A newer push to the same branch stops the older run, so the queue only holds work that still matters.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   java:
     runs-on: ubuntu-24.04
@@ -15,12 +20,25 @@ jobs:
       - name: setup jdk
         uses: actions/setup-java@v5
         with:
-          java-version: '25'
-          distribution: 'microsoft'
+          java-version: |
+            17
+            25
+          distribution: 'temurin'
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
+      - name: show what is in the jar
+        run: |
+          ls -l build/libs
+          unzip -l build/libs/superloot-*+1.20-1.20.1.jar
+          unzip -p build/libs/superloot-*+1.20-1.20.1.jar fabric.mod.json
+      - name: check the jar uses Fabric's intermediary names
+        run: |
+          unzip -p build/libs/superloot-*+1.20-1.20.1.jar com/superloot/world/LootChestFeature.class > LootChestFeature.class
+          if strings LootChestFeature.class | grep -qxE 'getBlockState|setBlock|getFluidState'; then echo "The jar still has development names"; exit 1; fi
+          strings LootChestFeature.class | grep -qE '^method_[0-9]+$' || { echo "The jar is missing Fabric's intermediary names"; exit 1; }
+          echo "The jar uses Fabric's intermediary names"
       - name: upload the mod jar
         uses: actions/upload-artifact@v7
         with:

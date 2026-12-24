@@ -10,7 +10,8 @@ base {
 	archivesName = project.archives_base_name
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+// Minecraft 1.20.5 and newer ship Java 21 to players. The build downloads it if it isn't installed.
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 neoForge {
 	version = project.neo_version
@@ -51,7 +52,7 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
-	options.release = 25
+	options.release = 21
 }
 
 jar {

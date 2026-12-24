@@ -1,6 +1,6 @@
 # SuperLoot
 
-A Forge mod for **Minecraft Java 26.1** that scatters loot chests across the Overworld: on the surface and in large caves.
+A Forge mod for **Minecraft Java 1.20.6** that scatters loot chests across the Overworld: on the surface and in large caves.
 
 - The world is split into **256×256 block areas** (16×16 chunks each). Every area gets 0–3 chests, depending on your setting.
 - Chests go on the **surface**: on the ground (under trees, not on top of them), or on the **sea, lake or river floor** when the spot is under water. Underwater chests are waterlogged, so there's no air bubble.
@@ -35,25 +35,25 @@ Pick **one** of these.
 ### Option A: let GitHub build it (no installs)
 1. Create a new repository on github.com and upload everything in this folder, including the hidden `.github` folder.
 2. Open the **Actions** tab. The "build" workflow runs on its own. If it doesn't, choose **build → Run workflow**.
-3. When it turns green, open the run and download **SuperLoot-Forge-jar**. Inside is `superloot-forge-1.0.0+26.1.jar`, which is the mod. Ignore any `-sources` jar.
+3. When it turns green, open the run and download **SuperLoot-Forge-jar**. Inside is `superloot-forge-1.0.0+1.20.6.jar`, which is the mod. Ignore any `-sources` jar.
 
 ### Option B: build on your computer
-1. Install **Java 25** (e.g. Microsoft Build of OpenJDK 25, or Adoptium Temurin 25).
+1. Install **Java 25** to run the build (e.g. Microsoft Build of OpenJDK 25, or Adoptium Temurin 25). The build downloads Java 21, which Minecraft 1.20.6 uses, by itself.
 2. Open a terminal in this folder and run `gradlew build` (Windows) or `./gradlew build` (Mac/Linux).
-3. The mod is at `build/libs/superloot-forge-1.0.0+26.1.jar`.
+3. The mod is at `build/libs/superloot-forge-1.0.0+1.20.6.jar`.
 
 To try it in a test game, run `gradlew runClient`.
 
 ## Playing
 
-Install Forge for 26.1 (Forge 62.0.0 or newer), 26.1.1 (Forge 63) or 26.1.2 (Forge 64), then put `superloot-forge-1.0.0+26.1.jar` in your `mods` folder. Nothing else is needed.
+Install Forge for 1.20.6 (Forge 50), then put `superloot-forge-1.0.0+1.20.6.jar` in your `mods` folder. Nothing else is needed.
 
 On a server, only the server needs SuperLoot. Players don't need to install it.
 
 ## Publishing on CurseForge
 
 1. Name the project SuperLoot and use `src/main/resources/assets/superloot/icon.png` as the logo.
-2. Upload `superloot-forge-1.0.0+26.1.jar` as a new file. Set the mod loader to **Forge** and the game version to **26.1**.
+2. Upload `superloot-forge-1.0.0+1.20.6.jar` as a new file. Set the mod loader to **Forge** and the game version to **1.20.6**.
 3. No dependencies are needed (leave out Fabric API and Mod Menu).
 4. Say that the server needs the mod and that it is optional for players.
 5. The license is MIT (see `LICENSE`). Change it there and in `src/main/resources/META-INF/mods.toml` if you prefer another one.
@@ -117,7 +117,7 @@ MIT, see `LICENSE`.
 
 ## Minecraft versions
 
-Each Forge jar works with one Minecraft version and its hotfixes. The Fabric version is on the `main`, `26.3`, `26.2` and `26.1` branches, and the NeoForge version is on the `neoforge-26.x` branches.
+Each Forge jar works with the Minecraft versions in its row. The Fabric version is on `main` and the branches named after a version (`26.3`, `1.21.11`, `1.20.1` and so on), and the NeoForge version is on the `neoforge-` branches.
 
 | Minecraft | Forge | Branch | Jar |
 |---|---|---|---|
@@ -125,3 +125,14 @@ Each Forge jar works with one Minecraft version and its hotfixes. The Fabric ver
 | 26.3 | 66 | `forge-26.3` | `superloot-forge-1.0.0+26.3.jar` |
 | 26.2 | 65 | `forge-26.2` | `superloot-forge-1.0.0+26.2.jar` |
 | 26.1, 26.1.1 and 26.1.2 | 62, 63 and 64 | `forge-26.1` | `superloot-forge-1.0.0+26.1.jar` |
+| 1.21.11 | 61 | `forge-1.21.11` | `superloot-forge-1.0.0+1.21.11.jar` |
+| 1.21.9 and 1.21.10 | 59 and 60 | `forge-1.21.10` | `superloot-forge-1.0.0+1.21.9-1.21.10.jar` |
+| 1.21.6, 1.21.7 and 1.21.8 | 56, 57 and 58 | `forge-1.21.8` | `superloot-forge-1.0.0+1.21.6-1.21.8.jar` |
+| 1.21.5 | 55 | `forge-1.21.5` | `superloot-forge-1.0.0+1.21.5.jar` |
+| 1.21.4 | 54 | `forge-1.21.4` | `superloot-forge-1.0.0+1.21.4.jar` |
+| 1.21.3 | 53 | `forge-1.21.3` | `superloot-forge-1.0.0+1.21.3.jar` |
+| 1.21.1 | 52 | `forge-1.21.1` | `superloot-forge-1.0.0+1.21.1.jar` |
+| 1.20.6 | 50 | `forge-1.20.6` | `superloot-forge-1.0.0+1.20.6.jar` |
+| 1.20.3 and 1.20.4 | 49 | `forge-1.20.4` | `superloot-forge-1.0.0+1.20.3-1.20.4.jar` |
+| 1.20.2 | 48 | `forge-1.20.2` | `superloot-forge-1.0.0+1.20.2.jar` |
+| 1.20 and 1.20.1 | 46 and 47 (also NeoForge for 1.20.1) | `forge-1.20.1` | `superloot-forge-1.0.0+1.20-1.20.1.jar` |

@@ -3,12 +3,17 @@ name: Boot test
 # Starts the mod in a real dedicated server and a real client (on a virtual display) and fails if
 # either one crashes or reports a mixin or data error for this mod. A successful compile can't catch
 # those: data files are only read when the game starts. The server also generates some land and checks
-# that loot chests really appear in it. Runs on the oldest and newest supported Forge versions (each Minecraft hotfix has its own Forge).
+# that loot chests really appear in it. Runs on every Forge version this jar is for (each Minecraft hotfix has its own Forge).
 
 on:
   push:
   pull_request:
   workflow_dispatch:
+
+# A newer push to the same branch stops the older run, so the queue only holds work that still matters.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   MOD_ID: superloot
@@ -19,27 +24,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        forge: ['26.1-62.0.0', '26.1.1-63.0.2', '26.1.2-64.1.8']
+        props: ['-Pforge_version=1.21.6-56.0.9', '-Pforge_version=1.21.7-57.0.3', '-Pforge_version=1.21.8-58.1.26']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: |
+            21
+            25
       - uses: gradle/actions/setup-gradle@v4
       - name: Boot a dedicated server
         run: |
           chmod +x gradlew
-          ./gradlew -Pforge_version=${{ matrix.forge }} classes --console=plain -q
-          # Same fingerprint on every Forge version = the one released jar fits them all.
-          echo "CODE FINGERPRINT $(find build/sourceSets/main build/classes -name '*.class' 2>/dev/null | sort | xargs sha256sum | sha256sum | cut -c1-16)"
+          ./gradlew ${{ matrix.props }} classes --console=plain -q
+          # Same fingerprint on every version tested = the one released jar fits them all.
+          echo "CODE FINGERPRINT $(find build/classes -name '*.class' | sort | xargs sha256sum | sha256sum | cut -c1-16)"
           mkdir -p run
           echo "eula=true" > run/eula.txt
           printf 'online-mode=false\nenable-rcon=true\nrcon.port=25575\nrcon.password=boot-test\n' > run/server.properties
           mkdir -p run/config
           echo '{"surface_chest_amount":"high","cave_chest_amount":"high","loot_quality":"mixed"}' > run/config/superloot.json
-          (timeout -k 30 600 ./gradlew -Pforge_version=${{ matrix.forge }} runServer --console=plain > server.log 2>&1; echo "BOOT-TEST EXIT $?" >> server.log) &
-          for i in $(seq 1 280); do
+          (timeout -k 30 900 ./gradlew ${{ matrix.props }} runServer --console=plain > server.log 2>&1; echo "BOOT-TEST EXIT $?" >> server.log) &
+          for i in $(seq 1 400); do
             grep -qE 'Done \([0-9.]+s\)|BOOT-TEST EXIT' server.log && break
             sleep 2
           done
@@ -51,7 +58,8 @@ jobs:
           echo "---- errors and warnings ----"
           grep -E '/(ERROR|WARN)\]|Exception|Caused by|Mixin' server.log | grep -vE 'Could not find a valid server icon|You are running in offline mode' | head -80 || true
           echo "---- checks ----"
-          grep -qE 'Done \([0-9.]+s\)' server.log || { echo "Server never finished starting"; tail -60 server.log; exit 1; }
+          grep -qE 'Done \([0-9.]+s\)' server.log || { echo "Server never finished starting"; tail -80 server.log; exit 1; }
+          grep -q 'SuperLoot ready' server.log || { echo "SuperLoot was not loaded"; grep -iE 'mod file|mods\.toml|superloot|modlist|loading [0-9]+ mods|invalid' server.log | head -60; exit 1; }
           if grep -qE 'InvalidInjectionException|InvalidMixinException|MixinApplyError|MixinTransformerError|Mixin apply.*failed|Minecraft Crash Report' server.log; then echo "Mixin error or crash"; exit 1; fi
           if grep -E '/(ERROR|WARN)\]' server.log | grep -v 'Class path entries reference missing files' | grep -F "$MOD_ID" | grep -qiE "fail|couldn|error|invalid|unknown|missing"; then echo "The game reported a problem with ${MOD_ID}'s data"; exit 1; fi
           cat chests.log
@@ -63,13 +71,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        forge: ['26.1-62.0.0', '26.1.1-63.0.2', '26.1.2-64.1.8']
+        props: ['-Pforge_version=1.21.6-56.0.9', '-Pforge_version=1.21.7-57.0.3', '-Pforge_version=1.21.8-58.1.26']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: |
+            21
+            25
       - uses: gradle/actions/setup-gradle@v4
       - name: Install a virtual display
         run: |
@@ -79,19 +89,15 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           DISPLAY: ':99'
-          # The test machine has no graphics card; this lets the game draw with the processor instead.
-          JAVA_TOOL_OPTIONS: -Drenderpearl.vulkan.allowcpudevice=true
         run: |
           chmod +x gradlew
-          ./gradlew -Pforge_version=${{ matrix.forge }} classes --console=plain -q
-          # Same fingerprint on every Forge version = the one released jar fits them all.
-          echo "CODE FINGERPRINT $(find build/sourceSets/main build/classes -name '*.class' 2>/dev/null | sort | xargs sha256sum | sha256sum | cut -c1-16)"
+          ./gradlew ${{ matrix.props }} classes --console=plain -q
+          echo "CODE FINGERPRINT $(find build/classes -name '*.class' | sort | xargs sha256sum | sha256sum | cut -c1-16)"
           mkdir -p run
-          printf "onboardAccessibility:false\nnarrator:0\nsoundCategory_master:0.0\npreferredGraphicsBackend:opengl\npauseOnLostFocus:false\ntutorialStep:none\n" > run/options.txt
+          printf "onboardAccessibility:false\nnarrator:0\nsoundCategory_master:0.0\npauseOnLostFocus:false\ntutorialStep:none\n" > run/options.txt
           Xvfb :99 -screen 0 1280x720x24 > xvfb.log 2>&1 &
           sleep 2
-          (timeout -k 30 900 ./gradlew -Pforge_version=${{ matrix.forge }} runClient --console=plain > client.log 2>&1; echo "BOOT-TEST EXIT $?" >> client.log) &
-          # Resource loading builds every entity renderer, so client mixins on renderers apply here.
+          (timeout -k 30 900 ./gradlew ${{ matrix.props }} runClient --console=plain > client.log 2>&1; echo "BOOT-TEST EXIT $?" >> client.log) &
           for i in $(seq 1 400); do
             grep -qE 'Created: .*textures/atlas|BOOT-TEST EXIT' client.log && break
             sleep 2
@@ -105,6 +111,7 @@ jobs:
           grep -E '/(ERROR|WARN)\]|Exception|Caused by|Mixin' client.log | head -80 || true
           echo "---- checks ----"
           grep -qE 'Created: .*textures/atlas' client.log || { echo "Client never finished loading resources"; tail -80 client.log; exit 1; }
+          grep -q 'SuperLoot ready' client.log || { echo "SuperLoot was not loaded"; grep -iE 'mod file|mods\.toml|superloot|modlist|loading [0-9]+ mods|invalid' client.log | head -60; exit 1; }
           if grep -qE 'InvalidInjectionException|InvalidMixinException|MixinApplyError|MixinTransformerError|Mixin apply.*failed|Minecraft Crash Report' client.log; then echo "Mixin error or crash"; exit 1; fi
           [ "$ALIVE" = 1 ] || { echo "Client exited on its own"; tail -80 client.log; exit 1; }
           if grep -E '/(ERROR|WARN)\]' client.log | grep -v 'Class path entries reference missing files' | grep -F "$MOD_ID" | grep -qiE "fail|couldn|error|invalid|unknown|missing"; then echo "The game reported a problem with ${MOD_ID}'s assets"; exit 1; fi

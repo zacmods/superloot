@@ -1,6 +1,8 @@
 plugins {
 	id 'java'
 	id 'net.minecraftforge.gradle' version '[7.0.17,8)'
+	// Forge before 1.20.6 runs on SRG names, so the finished jar is renamed to them.
+	id 'net.minecraftforge.renamer' version '[1.1.8,2)'
 }
 
 version = project.mod_version
@@ -10,15 +12,20 @@ base {
 	archivesName = project.archives_base_name
 }
 
-// Minecraft 26.1 and newer ship Java 25 to players.
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+// Minecraft before 1.20.5 ships Java 17 to players. The build downloads it if it isn't installed.
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 minecraft {
+	// Mojang's names for this Minecraft version (the part of forge_version before the dash).
+	mappings channel: 'official', version: project.forge_version.tokenize('-')[0]
+
 	runs {
 		configureEach {
 			workingDir = layout.projectDirectory.dir('run')
 			// Shows SuperLoot's "Placed ... chest at ..." messages when testing.
 			systemProperty 'forge.logging.console.level', 'debug'
+			// Forge for 1.20.2 only loads a mod under development when told where its files are.
+			environment 'MOD_CLASSES', "superloot%%${layout.buildDirectory.dir('sourceSets/main').get().asFile}"
 		}
 
 		register('client')
@@ -57,7 +64,7 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
-	options.release = 25
+	options.release = 17
 }
 
 jar {
@@ -67,4 +74,18 @@ jar {
 	from("LICENSE") {
 		rename { "${it}_$projectName" }
 	}
+	// The jar with readable names is only for testing; the renamed one below goes in build/libs.
+	archiveClassifier = 'dev'
+	destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+
+renamer.mappings.from minecraft.dependency.toSrgFile
+
+// Creates the task 'renameJar': the jar for players, with Forge's SRG names.
+renamer.classes(tasks.named('jar', Jar)) {
+	archiveClassifier = ''
+}
+
+tasks.named('assemble') {
+	dependsOn 'renameJar'
 }

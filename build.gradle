@@ -1,6 +1,7 @@
 plugins {
 	id 'java-library'
-	id 'net.neoforged.moddev' version "${moddev_version}"
+	// NeoForge for 1.20.2 is built with NeoGradle (ModDevGradle starts at 1.20.4).
+	id 'net.neoforged.gradle.userdev' version '7.0.116'
 }
 
 version = project.mod_version
@@ -10,30 +11,28 @@ base {
 	archivesName = project.archives_base_name
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+// Minecraft 1.20.2 ships Java 17 to players. The build downloads it if it isn't installed.
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
-neoForge {
-	version = project.neo_version
-
-	runs {
-		client {
-			client()
-		}
-		server {
-			server()
-			programArgument '--nogui'
-		}
-		configureEach {
-			// Shows SuperLoot's "Placed ... chest at ..." messages when testing.
-			logLevel = org.slf4j.event.Level.DEBUG
-		}
+runs {
+	configureEach {
+		// Same folder as the other loaders use, so the boot test finds its files there.
+		workingDirectory project.file('run')
+		// Shows SuperLoot's "Placed ... chest at ..." messages when testing.
+		systemProperty 'forge.logging.console.level', 'debug'
+		modSource project.sourceSets.main
 	}
 
-	mods {
-		superloot {
-			sourceSet(sourceSets.main)
-		}
+	client {
 	}
+
+	server {
+		programArgument '--nogui'
+	}
+}
+
+dependencies {
+	implementation "net.neoforged:neoforge:${project.neo_version}"
 }
 
 processResources {
@@ -44,14 +43,14 @@ processResources {
 	]
 	inputs.properties props
 
-	filesMatching("META-INF/neoforge.mods.toml") {
+	filesMatching("META-INF/mods.toml") {
 		expand props
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
-	options.release = 25
+	options.release = 17
 }
 
 jar {

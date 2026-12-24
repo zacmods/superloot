@@ -1,3 +1,5 @@
+modLoader="javafml"
+loaderVersion="[1,)"
 license="MIT"
 
 [[mods]]
@@ -5,21 +7,21 @@ modId="superloot"
 version="${version}"
 displayName="SuperLoot"
 authors="ZacMods"
-iconFile="assets/superloot/icon.png"
+logoFile="assets/superloot/icon.png"
 description='''
 Scatters loot chests across the Overworld: 0-3 chests on the surface (on land or the sea floor) and 0-3 more in large caves, in every 256x256 block area. Choose how many chests appear and how good the loot is in the settings.
 '''
 
 [[dependencies.superloot]]
 modId="neoforge"
-type="required"
+mandatory=true
 versionRange="[${neo_min_version},)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.superloot]]
 modId="minecraft"
-type="required"
+mandatory=true
 versionRange="${minecraft_range}"
 ordering="NONE"
 side="BOTH"

@@ -1,7 +1,13 @@
 pluginManagement {
 	repositories {
 		gradlePluginPortal()
+		maven { url = 'https://maven.neoforged.net/releases' }
 	}
+}
+
+plugins {
+	// Downloads the Java version Minecraft needs for the build if it isn't installed.
+	id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
 rootProject.name = 'superloot'

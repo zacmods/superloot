@@ -10,10 +10,13 @@ base {
 	archivesName = project.archives_base_name
 }
 
-// Minecraft 26.1 and newer ship Java 25 to players.
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+// Minecraft 1.20.5 and newer ship Java 21 to players. The build downloads it if it isn't installed.
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 minecraft {
+	// Mojang's names for this Minecraft version (the part of forge_version before the dash).
+	mappings channel: 'official', version: project.forge_version.tokenize('-')[0]
+
 	runs {
 		configureEach {
 			workingDir = layout.projectDirectory.dir('run')
@@ -57,7 +60,7 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
-	options.release = 25
+	options.release = 21
 }
 
 jar {

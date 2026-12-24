@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -39,20 +39,21 @@ public final class SuperLoot {
 		FEATURES.register("loot_chests", () -> LootChestFeature.INSTANCE);
 	}
 
-	public SuperLoot(FMLJavaModLoadingContext context) {
+	public SuperLoot() {
+		FMLJavaModLoadingContext context = FMLJavaModLoadingContext.get();
 		SuperLootConfig.load();
-		FEATURES.register(context.getModBusGroup());
+		FEATURES.register(context.getModEventBus());
 
 		if (FMLEnvironment.dist == Dist.CLIENT) {
-			SuperLootClient.register(context);
+			SuperLootClient.register();
 		}
 
 		LOGGER.info("SuperLoot ready: surface chests = {}, cave chests = {}, loot quality = {}",
 				SuperLootConfig.surfaceChestAmount(), SuperLootConfig.caveChestAmount(), SuperLootConfig.lootQuality());
 	}
 
-	public static Identifier id(String path) {
-		return Identifier.fromNamespaceAndPath(MOD_ID, path);
+	public static ResourceLocation id(String path) {
+		return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
 	}
 
 	private static ResourceKey<LootTable> lootTable(String path) {

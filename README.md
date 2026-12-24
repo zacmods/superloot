@@ -1,6 +1,6 @@
 # SuperLoot
 
-A NeoForge mod for **Minecraft Java 26.1** that scatters loot chests across the Overworld: on the surface and in large caves.
+A NeoForge mod for **Minecraft Java 1.21.9 and 1.21.10** that scatters loot chests across the Overworld: on the surface and in large caves.
 
 - The world is split into **256×256 block areas** (16×16 chunks each). Every area gets 0–3 chests, depending on your setting.
 - Chests go on the **surface**: on the ground (under trees, not on top of them), or on the **sea, lake or river floor** when the spot is under water. Underwater chests are waterlogged, so there's no air bubble.
@@ -35,25 +35,25 @@ Pick **one** of these.
 ### Option A: let GitHub build it (no installs)
 1. Create a new repository on github.com and upload everything in this folder, including the hidden `.github` folder.
 2. Open the **Actions** tab. The "build" workflow runs on its own. If it doesn't, choose **build → Run workflow**.
-3. When it turns green, open the run and download **SuperLoot-NeoForge-jar**. Inside is `superloot-neoforge-1.0.0+26.1.jar`, which is the mod. Ignore any `-sources` jar.
+3. When it turns green, open the run and download **SuperLoot-NeoForge-jar**. Inside is `superloot-neoforge-1.0.0+1.21.9-1.21.10.jar`, which is the mod. Ignore any `-sources` jar.
 
 ### Option B: build on your computer
-1. Install **Java 25** (e.g. Microsoft Build of OpenJDK 25, or Adoptium Temurin 25).
+1. Install **Java 25** to run the build (e.g. Microsoft Build of OpenJDK 25, or Adoptium Temurin 25). The build downloads Java 21, which Minecraft 1.21.9 and 1.21.10 use, by itself.
 2. Open a terminal in this folder and run `gradlew build` (Windows) or `./gradlew build` (Mac/Linux).
-3. The mod is at `build/libs/superloot-neoforge-1.0.0+26.1.jar`.
+3. The mod is at `build/libs/superloot-neoforge-1.0.0+1.21.9-1.21.10.jar`.
 
 To try it in a test game, run `gradlew runClient`.
 
 ## Playing
 
-Install NeoForge for 26.1, 26.1.1 and 26.1.2 (26.1.0.19-beta or newer), then put `superloot-neoforge-1.0.0+26.1.jar` in your `mods` folder. Nothing else is needed.
+Install NeoForge for 1.21.9 and 1.21.10 (21.9.0-beta or newer), then put `superloot-neoforge-1.0.0+1.21.9-1.21.10.jar` in your `mods` folder. Nothing else is needed.
 
 On a server, only the server needs SuperLoot. Players don't need to install it.
 
 ## Publishing on CurseForge
 
 1. Name the project SuperLoot and use `src/main/resources/assets/superloot/icon.png` as the logo.
-2. Upload `superloot-neoforge-1.0.0+26.1.jar` as a new file. Set the mod loader to **NeoForge** and the game version to **26.1**.
+2. Upload `superloot-neoforge-1.0.0+1.21.9-1.21.10.jar` as a new file. Set the mod loader to **NeoForge** and the game versions to **1.21.9 and 1.21.10**.
 3. No dependencies are needed (leave out Fabric API and Mod Menu).
 4. Say that the server needs the mod and that it is optional for players.
 5. The license is MIT (see `LICENSE`). Change it there and in `src/main/resources/META-INF/neoforge.mods.toml` if you prefer another one.
@@ -117,7 +117,7 @@ MIT, see `LICENSE`.
 
 ## Minecraft versions
 
-Each NeoForge jar works with one Minecraft version and its hotfixes. The Fabric version is on the `main`, `26.3`, `26.2` and `26.1` branches.
+Each NeoForge jar works with the Minecraft versions in its row. The Fabric version is on `main` and the branches named after a version (`26.3`, `1.21.11`, `1.20.1` and so on), and the Forge version is on the `forge-` branches.
 
 | Minecraft | Branch | Jar |
 |---|---|---|
@@ -125,3 +125,14 @@ Each NeoForge jar works with one Minecraft version and its hotfixes. The Fabric 
 | 26.3 | `neoforge-26.3` | `superloot-neoforge-1.0.0+26.3.jar` |
 | 26.2 | `neoforge-26.2` | `superloot-neoforge-1.0.0+26.2.jar` |
 | 26.1, 26.1.1 and 26.1.2 | `neoforge-26.1` | `superloot-neoforge-1.0.0+26.1.jar` |
+| 1.21.11 | `neoforge-1.21.11` | `superloot-neoforge-1.0.0+1.21.11.jar` |
+| 1.21.9 and 1.21.10 | `neoforge-1.21.10` | `superloot-neoforge-1.0.0+1.21.9-1.21.10.jar` |
+| 1.21.6, 1.21.7 and 1.21.8 | `neoforge-1.21.8` | `superloot-neoforge-1.0.0+1.21.6-1.21.8.jar` |
+| 1.21.5 | `neoforge-1.21.5` | `superloot-neoforge-1.0.0+1.21.5.jar` |
+| 1.21.4 | `neoforge-1.21.4` | `superloot-neoforge-1.0.0+1.21.4.jar` |
+| 1.21.2 and 1.21.3 | `neoforge-1.21.3` | `superloot-neoforge-1.0.0+1.21.2-1.21.3.jar` |
+| 1.21 and 1.21.1 | `neoforge-1.21.1` | `superloot-neoforge-1.0.0+1.21-1.21.1.jar` |
+| 1.20.6 | `neoforge-1.20.6` | `superloot-neoforge-1.0.0+1.20.6.jar` |
+| 1.20.4 | `neoforge-1.20.4` | `superloot-neoforge-1.0.0+1.20.4.jar` |
+| 1.20.2 | `neoforge-1.20.2` | `superloot-neoforge-1.0.0+1.20.2.jar` |
+| 1.20.1 | `forge-1.20.1` (the Forge jar runs on NeoForge 1.20.1) | `superloot-forge-1.0.0+1.20-1.20.1.jar` |

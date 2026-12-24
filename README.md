@@ -1,6 +1,6 @@
 # SuperLoot
 
-A Fabric mod for **Minecraft Java 26.1** that scatters loot chests across the Overworld: on the surface and in large caves.
+A Fabric mod for **Minecraft Java 1.21.4** that scatters loot chests across the Overworld: on the surface and in large caves.
 
 - The world is split into **256×256 block areas** (16×16 chunks each). Every area gets 0–3 chests, depending on your setting.
 - Chests go on the **surface**: on the ground (under trees, not on top of them), or on the **sea, lake or river floor** when the spot is under water. Underwater chests are waterlogged, so there's no air bubble.
@@ -35,19 +35,19 @@ Pick **one** of these.
 ### Option A: let GitHub build it (no installs)
 1. Create a new repository on github.com and upload everything in this folder, including the hidden `.github` folder.
 2. Open the **Actions** tab. The "build" workflow runs on its own. If it doesn't, choose **build → Run workflow**.
-3. When it turns green, open the run and download **SuperLoot-jar**. Inside is `superloot-1.0.0+26.1.jar`, which is the mod. Ignore any `-sources` jar.
+3. When it turns green, open the run and download **SuperLoot-jar**. Inside is `superloot-1.0.0+1.21.4.jar`, which is the mod. Ignore any `-sources` jar.
 
 ### Option B: build on your computer
-1. Install **Java 25** (e.g. Microsoft Build of OpenJDK 25, or Adoptium Temurin 25).
+1. Install **Java 25** to run the build (e.g. Microsoft Build of OpenJDK 25, or Adoptium Temurin 25). The build downloads Java 21, which Minecraft 1.21.4 uses, by itself.
 2. Open a terminal in this folder and run `gradlew build` (Windows) or `./gradlew build` (Mac/Linux).
-3. The mod is at `build/libs/superloot-1.0.0+26.1.jar`.
+3. The mod is at `build/libs/superloot-1.0.0+1.21.4.jar`.
 
 To try it in a test game, run `gradlew runClient`.
 
 ## Playing
 
-Install Fabric Loader for 26.1, then put these in your `mods` folder:
-- `superloot-1.0.0+26.1.jar`
+Install Fabric Loader for 1.21.4, then put these in your `mods` folder:
+- `superloot-1.0.0+1.21.4.jar`
 - [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api) (required)
 - [Mod Menu](https://www.curseforge.com/minecraft/mc-mods/modmenu) (optional, for the settings button)
 
@@ -56,7 +56,7 @@ On a server, only the server needs SuperLoot. Players can join with an unmodded 
 ## Publishing on CurseForge
 
 1. Name the project SuperLoot and use `src/main/resources/assets/superloot/icon.png` as the logo.
-2. Upload `superloot-1.0.0+26.1.jar` as a new file. Set the mod loader to **Fabric** and the game version to **26.1**.
+2. Upload `superloot-1.0.0+1.21.4.jar` as a new file. Set the mod loader to **Fabric** and the game version to **1.21.4**.
 3. Add **Fabric API** as a *required* dependency and **Mod Menu** as *optional*.
 4. Say that the server needs the mod and that it is optional for players.
 5. The license is MIT (see `LICENSE`). Change it there and in `fabric.mod.json` if you prefer another one.

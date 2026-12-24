@@ -69,7 +69,7 @@ On a server, only the server needs SuperLoot. Players can join with an unmodded 
 
 ## Minecraft versions
 
-Each jar works with one Minecraft version (and that version's hotfixes, like 26.4.1). The jar name ends in the version it's for.
+Each jar works with the Minecraft versions in its row (some hotfix runs, like 1.21.6 to 1.21.8, share one jar). The jar name ends in the version or versions it's for.
 
 | Minecraft | Branch | Jar name ends in |
 |---|---|---|
@@ -77,6 +77,19 @@ Each jar works with one Minecraft version (and that version's hotfixes, like 26.
 | 26.3 | `26.3` | `+26.3.jar` |
 | 26.2 | `26.2` | `+26.2.jar` |
 | 26.1, 26.1.1, 26.1.2 | `26.1` | `+26.1.jar` |
+| 1.21.11 | `1.21.11` | `+1.21.11.jar` |
+| 1.21.9, 1.21.10 | `1.21.10` | `+1.21.9-1.21.10.jar` |
+| 1.21.6, 1.21.7, 1.21.8 | `1.21.8` | `+1.21.6-1.21.8.jar` |
+| 1.21.5 | `1.21.5` | `+1.21.5.jar` |
+| 1.21.4 | `1.21.4` | `+1.21.4.jar` |
+| 1.21.2, 1.21.3 | `1.21.3` | `+1.21.2-1.21.3.jar` |
+| 1.21, 1.21.1 | `1.21.1` | `+1.21-1.21.1.jar` |
+| 1.20.5, 1.20.6 | `1.20.6` | `+1.20.5-1.20.6.jar` |
+| 1.20.3, 1.20.4 | `1.20.4` | `+1.20.3-1.20.4.jar` |
+| 1.20.2 | `1.20.2` | `+1.20.2.jar` |
+| 1.20, 1.20.1 | `1.20.1` | `+1.20-1.20.1.jar` |
+
+The Forge and NeoForge versions are on branches with the same names after `forge-` and `neoforge-` (for example `forge-1.20.1` and `neoforge-1.21.1`), and each of those branches' README lists its jars. There is no separate NeoForge 1.20.1 jar: NeoForge for 1.20.1 runs the Forge 1.20.1 jar.
 
 To build an older version, run the build on its branch (Actions tab → pick the branch), or check it out and run `./gradlew build`.
 

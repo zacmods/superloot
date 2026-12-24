@@ -6,11 +6,10 @@ import org.slf4j.LoggerFactory;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
-import net.minecraft.world.level.storage.loot.LootTable;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
@@ -27,8 +26,8 @@ public final class SuperLoot implements ModInitializer {
 	public static final String MOD_ID = "superloot";
 	public static final Logger LOGGER = LoggerFactory.getLogger("SuperLoot");
 
-	public static final ResourceKey<LootTable> COMMON_LOOT = lootTable("chests/common");
-	public static final ResourceKey<LootTable> RARE_LOOT = lootTable("chests/rare");
+	public static final ResourceLocation COMMON_LOOT = id("chests/common");
+	public static final ResourceLocation RARE_LOOT = id("chests/rare");
 
 	public static final ResourceKey<PlacedFeature> LOOT_CHESTS_PLACED = ResourceKey.create(Registries.PLACED_FEATURE, id("loot_chests"));
 
@@ -51,11 +50,7 @@ public final class SuperLoot implements ModInitializer {
 				SuperLootConfig.surfaceChestAmount(), SuperLootConfig.caveChestAmount(), SuperLootConfig.lootQuality());
 	}
 
-	public static Identifier id(String path) {
-		return Identifier.fromNamespaceAndPath(MOD_ID, path);
-	}
-
-	private static ResourceKey<LootTable> lootTable(String path) {
-		return ResourceKey.create(Registries.LOOT_TABLE, id(path));
+	public static ResourceLocation id(String path) {
+		return new ResourceLocation(MOD_ID, path);
 	}
 }

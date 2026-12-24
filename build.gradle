@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
 }
 
 version = project.version
@@ -33,15 +33,22 @@ loom {
 			sourceSet sourceSets.client
 		}
 	}
+
+	// The boot test (gradlew -PbootTest runServer) shows SuperLoot's "Placed ... chest at ..." messages,
+	// so it can check that chests really generate.
+	if (project.hasProperty('bootTest')) {
+		log4jConfigs.from(file('.github/log4j-boot-test.xml'))
+	}
 }
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	// Optional: lets players open SuperLoot's settings from the Mods screen.
-	clientCompileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
+	modCompileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
 }
 
 processResources {
@@ -53,13 +60,14 @@ processResources {
 	}
 }
 
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
+// Minecraft before 1.20.5 ships Java 17 to players. The build downloads it if it isn't installed.
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(17)
 }
 
-java {
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
+tasks.withType(JavaCompile).configureEach {
+	it.options.encoding = 'UTF-8'
+	it.options.release = 17
 }
 
 jar {

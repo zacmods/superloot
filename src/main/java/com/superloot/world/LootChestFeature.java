@@ -8,16 +8,16 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -26,7 +26,6 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.storage.loot.LootTable;
 
 import com.superloot.SuperLoot;
 import com.superloot.config.SuperLootConfig;
@@ -137,7 +136,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 	}
 
 	private static boolean tryPlaceSurfaceChest(WorldGenLevel level, RandomSource random, SplittableRandom chestRandom, int chunkMinX, int chunkMinZ) {
-		ResourceKey<LootTable> lootTable = chooseLootTable(chestRandom);
+		ResourceLocation lootTable = chooseLootTable(chestRandom);
 
 		for (int attempt = 0; attempt < SURFACE_ATTEMPTS; attempt++) {
 			int x = chunkMinX + chestRandom.nextInt(16);
@@ -161,7 +160,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 	 */
 	private static BlockPos findSurfaceSpot(WorldGenLevel level, int x, int z) {
 		int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-		int bottom = Math.max(level.getMinY(), top - MAX_SCAN_DEPTH);
+		int bottom = Math.max(level.getMinBuildHeight(), top - MAX_SCAN_DEPTH);
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
 		for (int y = top - 1; y >= bottom; y--) {
@@ -174,7 +173,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 			if (isGround(state)) {
 				BlockPos target = new BlockPos(x, y + 1, z);
 
-				if (target.getY() > level.getMaxY()) {
+				if (target.getY() > (level.getMaxBuildHeight() - 1)) {
 					return null;
 				}
 
@@ -267,16 +266,16 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 			NoiseColumn column = generator.getBaseColumn(x, z, level, randomState);
 
 			// Find the surface of this column.
-			int surface = level.getMaxY();
+			int surface = (level.getMaxBuildHeight() - 1);
 
-			while (surface > level.getMinY() && isOpen(column.getBlock(surface))) {
+			while (surface > level.getMinBuildHeight() && isOpen(column.getBlock(surface))) {
 				surface--;
 			}
 
 			// Look for a run of open space at least as tall as the large-cave test needs, sitting on solid ground.
 			int openRun = 0;
 
-			for (int y = level.getMinY() + 2; y <= surface - CAVE_MIN_DEPTH; y++) {
+			for (int y = level.getMinBuildHeight() + 2; y <= surface - CAVE_MIN_DEPTH; y++) {
 				BlockState state = column.getBlock(y);
 
 				if (state.isAir()) {
@@ -295,7 +294,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 	}
 
 	private static boolean tryPlaceCaveChest(WorldGenLevel level, RandomSource random, SplittableRandom chestRandom, int chunkMinX, int chunkMinZ) {
-		ResourceKey<LootTable> lootTable = chooseLootTable(chestRandom);
+		ResourceLocation lootTable = chooseLootTable(chestRandom);
 		List<BlockPos> floors = findCaveFloors(level, chunkMinX, chunkMinZ);
 
 		// Shuffle (repeatably), then give the large-cave test to a sample of them and keep the roomiest.
@@ -335,7 +334,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 	private static List<BlockPos> findCaveFloors(WorldGenLevel level, int chunkMinX, int chunkMinZ) {
 		List<BlockPos> floors = new ArrayList<>();
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-		int minY = level.getMinY() + 2;
+		int minY = level.getMinBuildHeight() + 2;
 
 		for (int dx = 0; dx < 16; dx += 2) {
 			for (int dz = 0; dz < 16; dz += 2) {
@@ -422,7 +421,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 		return state.isAir() || state.canBeReplaced();
 	}
 
-	private static ResourceKey<LootTable> chooseLootTable(SplittableRandom chestRandom) {
+	private static ResourceLocation chooseLootTable(SplittableRandom chestRandom) {
 		boolean rare = switch (SuperLootConfig.lootQuality()) {
 			case COMMON -> false;
 			case RARE -> true;
@@ -431,7 +430,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 		return rare ? SuperLoot.RARE_LOOT : SuperLoot.COMMON_LOOT;
 	}
 
-	private static void placeChest(WorldGenLevel level, RandomSource random, BlockPos pos, ResourceKey<LootTable> lootTable) {
+	private static void placeChest(WorldGenLevel level, RandomSource random, BlockPos pos, ResourceLocation lootTable) {
 		FluidState fluid = level.getFluidState(pos);
 		boolean underWater = fluid.is(FluidTags.WATER);
 
@@ -440,7 +439,9 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 				.setValue(ChestBlock.WATERLOGGED, underWater);
 
 		level.setBlock(pos, chest, Block.UPDATE_CLIENTS);
-		RandomizableContainer.setBlockEntityLootTable(level, random, pos, lootTable);
+		if (level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
+			container.setLootTable(lootTable, random.nextLong());
+		}
 
 		removeUnsupportedBlocksAbove(level, pos);
 
@@ -457,7 +458,7 @@ public class LootChestFeature extends Feature<NoneFeatureConfiguration> {
 		for (int i = 0; i < 64; i++) {
 			pos.move(Direction.UP);
 
-			if (pos.getY() > level.getMaxY()) {
+			if (pos.getY() > (level.getMaxBuildHeight() - 1)) {
 				return;
 			}
 

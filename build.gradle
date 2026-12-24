@@ -10,7 +10,8 @@ base {
 	archivesName = project.archives_base_name
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+// Minecraft before 1.20.5 ships Java 17 to players. The build downloads it if it isn't installed.
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 neoForge {
 	version = project.neo_version
@@ -44,14 +45,14 @@ processResources {
 	]
 	inputs.properties props
 
-	filesMatching("META-INF/neoforge.mods.toml") {
+	filesMatching("META-INF/mods.toml") {
 		expand props
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
-	options.release = 25
+	options.release = 17
 }
 
 jar {

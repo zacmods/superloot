@@ -1,5 +1,5 @@
 plugins {
-	// Downloads Java 25 for the build if it isn't installed.
+	// Downloads the Java version Minecraft needs for the build if it isn't installed.
 	id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 

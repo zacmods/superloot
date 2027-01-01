@@ -78,7 +78,9 @@ def read_nbt(data):
             return text()
         if tag == 9:
             kind, n = take("b"), take("i")
-            return [value(kind) for _ in range(n)]
+            # Lists that mix types store the odd ones out wrapped as {"": value}.
+            items = [value(kind) for _ in range(n)]
+            return [i[""] if isinstance(i, dict) and i.keys() == {""} else i for i in items]
         if tag == 10:
             out = {}
             while (kind := take("b")) != 0:
@@ -188,6 +190,11 @@ def main():
     chests = find_chests(nether, AREAS)
     per_area = collections.Counter((x >> 8, z >> 8) for x, _, z, _ in chests)
     near_lava = 0
+    # Make sure the lava check below can see lava at all: the Nether's lava sea reaches height 31.
+    sea = sum(block_at(nether, x, 30, z) == "lava" for x in range(8, AREAS * 256, 16) for z in range(8, AREAS * 256, 16))
+    print(f"\nLava sea under {sea} of {(AREAS * 16) ** 2} Nether chunks")
+    if sea == 0:
+        problems.append("The test found no lava in the Nether, so its lava check can't be trusted")
     print(f"\nNether: {len(nether)} chunks saved, {len(chests)} chests in {AREAS * AREAS} areas")
     for x, y, z, table in chests:
         floor = block_at(nether, x, y - 1, z)

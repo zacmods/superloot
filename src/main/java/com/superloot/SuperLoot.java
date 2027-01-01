@@ -20,7 +20,8 @@ import com.superloot.world.LootChestFeature;
 
 /**
  * SuperLoot: scatters 0-3 loot chests across every 256x256 block area of the Overworld surface
- * (on land, or on the sea floor when the spot is under water), plus 0-3 more in large caves.
+ * (on land, or on the sea floor when the spot is under water), 0-3 more in large caves, and 0-3 in every
+ * 128x128 block area of the Nether.
  */
 public final class SuperLoot implements ModInitializer {
 	public static final String MOD_ID = "superloot";
@@ -28,15 +29,19 @@ public final class SuperLoot implements ModInitializer {
 
 	public static final ResourceLocation COMMON_LOOT = id("chests/common");
 	public static final ResourceLocation RARE_LOOT = id("chests/rare");
+	public static final ResourceLocation NETHER_COMMON_LOOT = id("chests/nether_common");
+	public static final ResourceLocation NETHER_RARE_LOOT = id("chests/nether_rare");
 
 	public static final ResourceKey<PlacedFeature> LOOT_CHESTS_PLACED = ResourceKey.create(Registries.PLACED_FEATURE, id("loot_chests"));
+	public static final ResourceKey<PlacedFeature> NETHER_LOOT_CHESTS_PLACED = ResourceKey.create(Registries.PLACED_FEATURE, id("nether_loot_chests"));
 
 	@Override
 	public void onInitialize() {
 		SuperLootConfig.load();
 
-		// The feature type that does the actual chest placement.
-		Registry.register(BuiltInRegistries.FEATURE, id("loot_chests"), LootChestFeature.INSTANCE);
+		// The features that do the actual chest placement.
+		Registry.register(BuiltInRegistries.FEATURE, id("loot_chests"), LootChestFeature.OVERWORLD);
+		Registry.register(BuiltInRegistries.FEATURE, id("nether_loot_chests"), LootChestFeature.NETHER);
 
 		// Run it in every Overworld biome, in the last decoration step (after trees, plants and snow),
 		// so chests sit on the finished surface.
@@ -46,8 +51,16 @@ public final class SuperLoot implements ModInitializer {
 				LOOT_CHESTS_PLACED
 		);
 
-		LOGGER.info("SuperLoot ready: surface chests = {}, cave chests = {}, loot quality = {}",
-				SuperLootConfig.surfaceChestAmount(), SuperLootConfig.caveChestAmount(), SuperLootConfig.lootQuality());
+		// Same step in the Nether, after fungi, fire and glowstone.
+		BiomeModifications.addFeature(
+				BiomeSelectors.foundInTheNether(),
+				GenerationStep.Decoration.TOP_LAYER_MODIFICATION,
+				NETHER_LOOT_CHESTS_PLACED
+		);
+
+		LOGGER.info("SuperLoot ready: surface chests = {}, cave chests = {}, Nether chests = {}, loot quality = {}",
+				SuperLootConfig.surfaceChestAmount(), SuperLootConfig.caveChestAmount(),
+				SuperLootConfig.netherChestAmount(), SuperLootConfig.lootQuality());
 	}
 
 	public static ResourceLocation id(String path) {

@@ -16,7 +16,8 @@ import sys
 import time
 import zlib
 
-AREAS = 4  # a 4x4 square of 256x256 block areas in the Nether
+AREAS = 4  # generates a 4x4 square of 256x256 block pieces of the Nether
+NETHER_AREA = 128  # blocks per side of a SuperLoot area in the Nether
 OVERWORLD_AREAS = 2
 AMOUNTS = {"off": (0, 0), "low": (0, 1), "medium": (1, 2), "high": (2, 3)}
 VIEW = 96  # how far you can see through the fog in the Nether, in blocks
@@ -234,14 +235,15 @@ def main():
 
     nether = load_chunks(run_dir, "the_nether")
     chests = find_chests(nether, AREAS)
-    per_area = collections.Counter((x >> 8, z >> 8) for x, _, z, _ in chests)
+    per_area = collections.Counter((x // NETHER_AREA, z // NETHER_AREA) for x, _, z, _ in chests)
+    side = AREAS * 256 // NETHER_AREA
     near_lava = 0
     # Make sure the lava check below can see lava at all: the Nether's lava sea reaches height 31.
     sea = sum(block_at(nether, x, 30, z) == "lava" for x in range(8, AREAS * 256, 16) for z in range(8, AREAS * 256, 16))
     print(f"\nLava sea under {sea} of {(AREAS * 16) ** 2} Nether chunks")
     if sea == 0:
         problems.append("The test found no lava in the Nether, so its lava check can't be trusted")
-    print(f"\nNether: {len(nether)} chunks saved, {len(chests)} chests in {AREAS * AREAS} areas")
+    print(f"\nNether: {len(nether)} chunks saved, {len(chests)} chests in {side * side} areas")
     for x, y, z, table in chests:
         floor = block_at(nether, x, y - 1, z)
         lava = any(block_at(nether, x + dx, y + dy, z + dz) == "lava" for dx in range(-4, 5) for dy in range(5) for dz in range(-4, 5))
@@ -255,15 +257,17 @@ def main():
             problems.append(f"Expected a chest at {x} {y} {z}, found {block_at(nether, x, y, z)}")
         if not table.startswith("nether_"):
             problems.append(f"Nether chest at {x} {y} {z} has {table} loot")
-    counts = collections.Counter(per_area[ax, az] for ax in range(AREAS) for az in range(AREAS))
+    counts = collections.Counter(per_area[ax, az] for ax in range(side) for az in range(side))
     print(f"  chests per area: {dict(sorted(counts.items()))}")
-    print(f"  {len(chests) / AREAS ** 2:.2f} chests per area; the setting asks for {(low + high) / 2}")
-    fly(nether, chests, AREAS * 256)
+    print(f"  {len(chests) / side ** 2:.2f} chests per area; the setting asks for {(low + high) / 2}")
+    rate = fly(nether, chests, AREAS * 256)
+    if rate < (low + high) * 1.5:  # Medium: 4.5, High: 7.5
+        problems.append("Nether chests are too hard to find")
     if max(per_area.values(), default=0) > high:
         problems.append("An area has more chests than the setting allows")
     short = sum(n for count, n in counts.items() if count < low)
-    if short > AREAS * AREAS // 4:
-        problems.append(f"{short} of {AREAS * AREAS} Nether areas have fewer chests than the setting's minimum")
+    if short > side * side // 4:
+        problems.append(f"{short} of {side * side} Nether areas have fewer chests than the setting's minimum")
     if near_lava > len(chests) // 4:  # a little is fine: lava can flow in after the land is made
         problems.append(f"{near_lava} of {len(chests)} Nether chests are near lava")
 

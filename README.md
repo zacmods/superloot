@@ -7,8 +7,8 @@ A Fabric mod for **Minecraft Java 26.4** that scatters loot chests across the Ov
 - Each chest is in a different chunk of its area, so they're spread out.
 - If a spot is no good (a lava lake, for example), it tries up to 48 other spots nearby before giving up.
 - **Cave chests** go on the floor of **large caves**: big open rooms at least 12 blocks below the surface, not narrow tunnels. The test is a 9×9×5 space above the floor that's mostly open air or water, with no lava. For each cave chest, the mod first takes a quick look at the underground shape of up to 6 chunks in the area and picks one that seems to have a big cave. It then searches that chunk properly. If no large cave turns up there, that chest is skipped, so cave counts are "up to" the setting.
-- **Nether chests** go on solid ground in the open parts of the Nether, never on top of the bedrock roof. They use the same open-space test as cave chests, so they stay clear of lava. Opening one makes nearby piglins angry, as with any chest.
-- Surface, cave and Nether chests are counted separately, so High for all three gives 2–3 of each per area.
+- **Nether chests** go on solid ground in the open parts of the Nether, never on top of the bedrock roof. They use the same open-space test as cave chests, so they stay clear of lava, and favor tall open places where you can spot them. The Nether hides chests well, so its areas are smaller: **128×128 blocks**. Opening one makes nearby piglins angry, as with any chest.
+- Surface, cave and Nether chests are counted separately, so High for all three gives 2–3 of each per area (and a Nether area is a quarter of the size).
 
 ## Settings
 

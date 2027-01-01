@@ -21,7 +21,7 @@ import com.superloot.SuperLoot;
  * Changes apply to land that hasn't been explored yet; chests already in the world stay as they are.
  */
 public final class SuperLootConfig {
-	/** How many chests appear in each 256x256 block area. */
+	/** How many chests appear in each area: 256x256 blocks in the Overworld, 128x128 in the Nether. */
 	public enum ChestAmount {
 		OFF(0, 0),
 		LOW(0, 1),
@@ -117,7 +117,7 @@ public final class SuperLootConfig {
 
 	public static void save() {
 		JsonObject json = new JsonObject();
-		json.addProperty("_help_chest_amounts", "off, low = 0-1, medium = 1-2, high = 2-3 chests per 256x256 block area");
+		json.addProperty("_help_chest_amounts", "off, low = 0-1, medium = 1-2, high = 2-3 chests per 256x256 block area (128x128 in the Nether)");
 		json.addProperty("surface_chest_amount", surfaceChestAmount.name().toLowerCase(Locale.ROOT));
 		json.addProperty("cave_chest_amount", caveChestAmount.name().toLowerCase(Locale.ROOT));
 		json.addProperty("nether_chest_amount", netherChestAmount.name().toLowerCase(Locale.ROOT));

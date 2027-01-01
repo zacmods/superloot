@@ -22,7 +22,7 @@ import com.superloot.world.LootChestFeature;
 /**
  * SuperLoot: scatters 0-3 loot chests across every 256x256 block area of the Overworld surface
  * (on land, or on the sea floor when the spot is under water), 0-3 more in large caves, and 0-3 in every
- * area of the Nether.
+ * 128x128 block area of the Nether.
  */
 public final class SuperLoot implements ModInitializer {
 	public static final String MOD_ID = "superloot";

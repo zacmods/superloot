@@ -206,7 +206,7 @@ def main():
         if floor in ("air", "cave_air", "lava", "fire", "soul_fire", "nether_wart_block", "warped_wart_block", "shroomlight"):
             problems.append(f"Nether chest at {x} {y} {z} sits on {floor}")
         if block_at(nether, x, y, z) != "chest":
-            problems.append(f"No chest block at {x} {y} {z}")
+            problems.append(f"Expected a chest at {x} {y} {z}, found {block_at(nether, x, y, z)}")
         if not table.startswith("nether_"):
             problems.append(f"Nether chest at {x} {y} {z} has {table} loot")
     counts = collections.Counter(per_area[ax, az] for ax in range(AREAS) for az in range(AREAS))

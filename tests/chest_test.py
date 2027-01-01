@@ -210,10 +210,12 @@ def main():
     rcon = Rcon()
     problems = []
 
-    # Loot: fill a chest from each Nether table many times and see what comes out.
+    # Loot: fill a chest from each table many times and see what comes out. Stack sizes, enchantments and potion
+    # types are silently dropped if the game can't read them.
     rcon.run("forceload add 0 0")
-    for table in ("nether_common", "nether_rare"):
+    for table in ("common", "rare", "nether_common", "nether_rare"):
         seen = collections.Counter()
+        biggest = 0
         for _ in range(150):
             rcon.run("setblock 0 300 0 minecraft:air")
             rcon.run("setblock 0 300 0 minecraft:chest")
@@ -223,7 +225,12 @@ def main():
             seen.update(names or ["NOTHING"])
             if "minecraft:potion" in names and "fire_resistance" not in items:
                 problems.append(f"{table}: a potion isn't fire resistance: {items}")
+            if "minecraft:book" in names:
+                problems.append(f"{table}: a book has no enchantment: {items}")
+            biggest = max([biggest] + [int(part.split(",")[0].split("}")[0]) for part in items.split("count: ")[1:]])
         print(f"{table}: {len(seen)} different items: {dict(seen.most_common())}")
+        if biggest < 4:
+            problems.append(f"{table}: stack sizes are ignored (the biggest stack was {biggest})")
         if seen["NOTHING"] or len(seen) < 15:
             problems.append(f"{table} gives too little: {seen}")
 

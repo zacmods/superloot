@@ -7,6 +7,7 @@ import java.util.SplittableRandom;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,6 +16,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.RandomizableContainer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
@@ -32,22 +34,20 @@ import com.superloot.SuperLoot;
 import com.superloot.config.SuperLootConfig;
 
 /**
- * Places SuperLoot chests in the Overworld: on the surface, and in large caves.
+ * Places SuperLoot chests: on the Overworld's surface, in its large caves, and in the open parts of the Nether.
+ * What a dimension gets is set by its {@link DimensionProfile}.
  *
- * <p>The world is divided into a grid of 256x256 block areas (16x16 chunks each). For every area,
+ * <p>The world is divided into a grid of areas (256x256 blocks in the Overworld, 128x128 in the Nether). For every area,
  * a plan is worked out from the world seed: how many chests it gets and which chunk each chest is in.
  * Because the plan depends only on the seed and the area's position, every chunk of an area agrees
  * on the same plan, no matter what order chunks are generated in.
  *
  * <p>This runs once per chunk, in the last decoration step, so trees, plants and snow are already there.
  */
-public record LootChestFeature() implements Feature {
-	public static final LootChestFeature INSTANCE = new LootChestFeature();
-	public static final MapCodec<LootChestFeature> CODEC = MapCodec.unit(INSTANCE);
-
-	/** 16 chunks x 16 blocks = 256 blocks per side. */
-	private static final int AREA_SIZE_IN_CHUNKS = 16;
-	private static final int CHUNKS_PER_AREA = AREA_SIZE_IN_CHUNKS * AREA_SIZE_IN_CHUNKS;
+public record LootChestFeature(DimensionProfile profile) implements Feature {
+	public static final MapCodec<LootChestFeature> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+			DimensionProfile.CODEC.optionalFieldOf("profile", DimensionProfile.OVERWORLD).forGetter(LootChestFeature::profile)
+	).apply(instance, LootChestFeature::new));
 
 	/** In "Mixed" loot mode, the chance a chest is a rare one. */
 	private static final double MIXED_RARE_CHANCE = 0.25;
@@ -82,11 +82,16 @@ public record LootChestFeature() implements Feature {
 	/** How many floor spots get the full "large cave" test (the best one wins). */
 	private static final int CAVE_SPOTS_TO_SCORE = 40;
 
+	/** Where tall spaces are favored: how much each open block above the spot counts, and how far up to look. */
+	private static final int TALL_SPACE_WEIGHT = 5;
+	private static final int TALL_SPACE_MAX_HEIGHT = 40;
+
 	/** Cave plans are worked out once per area and remembered (cleared if it grows large). */
 	private static final Map<CavePlanKey, int[]> CAVE_PLANS = new ConcurrentHashMap<>();
 	private static final int CAVE_PLAN_CACHE_LIMIT = 4096;
 
-	private record CavePlanKey(long seed, int areaX, int areaZ, SuperLootConfig.ChestAmount amount) {
+	/** Includes the dimension: the same area coordinates exist in every dimension, each with its own caves. */
+	private record CavePlanKey(ResourceKey<Level> dimension, DimensionProfile profile, long seed, int areaX, int areaZ, SuperLootConfig.ChestAmount amount) {
 	}
 
 	@Override
@@ -98,12 +103,18 @@ public record LootChestFeature() implements Feature {
 	public boolean place(final WorldGenLevel level, final ChunkGenerator chunkGenerator, final RandomSource random, final BlockPos origin) {
 		int chunkX = origin.getX() >> 4;
 		int chunkZ = origin.getZ() >> 4;
-		int areaX = Math.floorDiv(chunkX, AREA_SIZE_IN_CHUNKS);
-		int areaZ = Math.floorDiv(chunkZ, AREA_SIZE_IN_CHUNKS);
-		int chunkIndexInArea = Math.floorMod(chunkX, AREA_SIZE_IN_CHUNKS) + Math.floorMod(chunkZ, AREA_SIZE_IN_CHUNKS) * AREA_SIZE_IN_CHUNKS;
+		int areaSize = profile.areaSizeInChunks();
+		int areaX = Math.floorDiv(chunkX, areaSize);
+		int areaZ = Math.floorDiv(chunkZ, areaSize);
+		int chunkIndexInArea = Math.floorMod(chunkX, areaSize) + Math.floorMod(chunkZ, areaSize) * areaSize;
 
-		boolean placedAny = placeSurfaceChests(level, random, areaX, areaZ, chunkIndexInArea, chunkX, chunkZ);
-		placedAny |= placeCaveChests(level, chunkGenerator, random, areaX, areaZ, chunkIndexInArea, chunkX, chunkZ);
+		boolean placedAny = false;
+
+		if (profile.hasSurfaceChests()) {
+			placedAny = placeSurfaceChests(level, random, profile, areaX, areaZ, chunkIndexInArea, chunkX, chunkZ);
+		}
+
+		placedAny |= placeCaveChests(level, chunkGenerator, random, profile, areaX, areaZ, chunkIndexInArea, chunkX, chunkZ);
 		return placedAny;
 	}
 
@@ -111,13 +122,13 @@ public record LootChestFeature() implements Feature {
 	// Surface
 	// =====================================================================================
 
-	private static boolean placeSurfaceChests(WorldGenLevel level, RandomSource random, int areaX, int areaZ, int chunkIndexInArea, int chunkX, int chunkZ) {
-		long areaSeed = areaSeed(level.getSeed(), areaX, areaZ, 0x5355504552L); // "SUPER"
+	private static boolean placeSurfaceChests(WorldGenLevel level, RandomSource random, DimensionProfile profile, int areaX, int areaZ, int chunkIndexInArea, int chunkX, int chunkZ) {
+		long areaSeed = areaSeed(level.getSeed(), areaX, areaZ, 0x5355504552L ^ profile.seedSalt()); // "SUPER"
 		SplittableRandom areaRandom = new SplittableRandom(areaSeed);
 
 		SuperLootConfig.ChestAmount amount = SuperLootConfig.surfaceChestAmount();
 		int chestCount = rollCount(areaRandom, amount);
-		int[] chestChunks = pickDistinctChunks(areaRandom, chestCount);
+		int[] chestChunks = pickDistinctChunks(areaRandom, chestCount, profile.areaSizeInChunks());
 
 		boolean placedAny = false;
 
@@ -127,14 +138,14 @@ public record LootChestFeature() implements Feature {
 			}
 
 			SplittableRandom chestRandom = new SplittableRandom(areaSeed ^ ((i + 1) * 0x9E3779B97F4A7C15L));
-			placedAny |= tryPlaceSurfaceChest(level, random, chestRandom, chunkX << 4, chunkZ << 4);
+			placedAny |= tryPlaceSurfaceChest(level, random, chestRandom, profile, chunkX << 4, chunkZ << 4);
 		}
 
 		return placedAny;
 	}
 
-	private static boolean tryPlaceSurfaceChest(WorldGenLevel level, RandomSource random, SplittableRandom chestRandom, int chunkMinX, int chunkMinZ) {
-		ResourceKey<LootTable> lootTable = chooseLootTable(chestRandom);
+	private static boolean tryPlaceSurfaceChest(WorldGenLevel level, RandomSource random, SplittableRandom chestRandom, DimensionProfile profile, int chunkMinX, int chunkMinZ) {
+		ResourceKey<LootTable> lootTable = chooseLootTable(chestRandom, profile);
 
 		for (int attempt = 0; attempt < SURFACE_ATTEMPTS; attempt++) {
 			int x = chunkMinX + chestRandom.nextInt(16);
@@ -186,15 +197,15 @@ public record LootChestFeature() implements Feature {
 	// Caves
 	// =====================================================================================
 
-	private static boolean placeCaveChests(WorldGenLevel level, ChunkGenerator generator, RandomSource random, int areaX, int areaZ, int chunkIndexInArea, int chunkX, int chunkZ) {
-		SuperLootConfig.ChestAmount amount = SuperLootConfig.caveChestAmount();
+	private static boolean placeCaveChests(WorldGenLevel level, ChunkGenerator generator, RandomSource random, DimensionProfile profile, int areaX, int areaZ, int chunkIndexInArea, int chunkX, int chunkZ) {
+		SuperLootConfig.ChestAmount amount = profile.caveChestAmount();
 
 		if (amount.max == 0) {
 			return false;
 		}
 
-		long areaSeed = areaSeed(level.getSeed(), areaX, areaZ, 0x434156455L); // "CAVE"
-		int[] chestChunks = cavePlan(level, generator, areaSeed, areaX, areaZ, amount);
+		long areaSeed = areaSeed(level.getSeed(), areaX, areaZ, 0x434156455L ^ profile.seedSalt()); // "CAVE"
+		int[] chestChunks = cavePlan(level, generator, profile, areaSeed, areaX, areaZ, amount);
 
 		boolean placedAny = false;
 
@@ -204,7 +215,7 @@ public record LootChestFeature() implements Feature {
 			}
 
 			SplittableRandom chestRandom = new SplittableRandom(areaSeed ^ ((i + 1) * 0xD1B54A32D192ED03L));
-			placedAny |= tryPlaceCaveChest(level, random, chestRandom, chunkX << 4, chunkZ << 4);
+			placedAny |= tryPlaceCaveChest(level, random, chestRandom, profile, chunkX << 4, chunkZ << 4);
 		}
 
 		return placedAny;
@@ -216,8 +227,8 @@ public record LootChestFeature() implements Feature {
 	 * have a big open cave is used. If none do, the first chunk is used anyway, since the quick look can
 	 * miss some caves.
 	 */
-	private static int[] cavePlan(WorldGenLevel level, ChunkGenerator generator, long areaSeed, int areaX, int areaZ, SuperLootConfig.ChestAmount amount) {
-		CavePlanKey key = new CavePlanKey(level.getSeed(), areaX, areaZ, amount);
+	private static int[] cavePlan(WorldGenLevel level, ChunkGenerator generator, DimensionProfile profile, long areaSeed, int areaX, int areaZ, SuperLootConfig.ChestAmount amount) {
+		CavePlanKey key = new CavePlanKey(level.getLevel().dimension(), profile, level.getSeed(), areaX, areaZ, amount);
 		int[] plan = CAVE_PLANS.get(key);
 
 		if (plan != null) {
@@ -226,7 +237,8 @@ public record LootChestFeature() implements Feature {
 
 		SplittableRandom areaRandom = new SplittableRandom(areaSeed);
 		int chestCount = rollCount(areaRandom, amount);
-		int[] candidates = pickDistinctChunks(areaRandom, chestCount * CAVE_CANDIDATE_CHUNKS);
+		int areaSize = profile.areaSizeInChunks();
+		int[] candidates = pickDistinctChunks(areaRandom, chestCount * CAVE_CANDIDATE_CHUNKS, areaSize);
 		plan = new int[chestCount];
 
 		RandomState randomState = level.getLevel().getChunkSource().randomState();
@@ -236,10 +248,10 @@ public record LootChestFeature() implements Feature {
 			plan[i] = candidates[first];
 
 			for (int c = first; c < first + CAVE_CANDIDATE_CHUNKS; c++) {
-				int chunkX = areaX * AREA_SIZE_IN_CHUNKS + candidates[c] % AREA_SIZE_IN_CHUNKS;
-				int chunkZ = areaZ * AREA_SIZE_IN_CHUNKS + candidates[c] / AREA_SIZE_IN_CHUNKS;
+				int chunkX = areaX * areaSize + candidates[c] % areaSize;
+				int chunkZ = areaZ * areaSize + candidates[c] / areaSize;
 
-				if (terrainSuggestsBigCave(level, generator, randomState, chunkX, chunkZ)) {
+				if (terrainSuggestsBigCave(level, generator, randomState, profile, chunkX, chunkZ)) {
 					plan[i] = candidates[c];
 					break;
 				}
@@ -255,7 +267,7 @@ public record LootChestFeature() implements Feature {
 	}
 
 	/** Quick check of a few columns of a chunk's terrain shape for a tall open space well below the surface. */
-	private static boolean terrainSuggestsBigCave(WorldGenLevel level, ChunkGenerator generator, RandomState randomState, int chunkX, int chunkZ) {
+	private static boolean terrainSuggestsBigCave(WorldGenLevel level, ChunkGenerator generator, RandomState randomState, DimensionProfile profile, int chunkX, int chunkZ) {
 		int[][] offsets = {{8, 8}, {3, 3}, {12, 12}, {3, 12}, {12, 3}};
 
 		for (int[] offset : offsets) {
@@ -272,6 +284,7 @@ public record LootChestFeature() implements Feature {
 
 			// Look for a run of open space at least as tall as the large-cave test needs, sitting on solid ground.
 			int openRun = 0;
+			boolean onLava = false;
 
 			for (int y = level.getMinY() + 2; y <= surface - CAVE_MIN_DEPTH; y++) {
 				BlockState state = column.getBlock(y);
@@ -279,11 +292,13 @@ public record LootChestFeature() implements Feature {
 				if (state.isAir()) {
 					openRun++;
 
-					if (openRun >= CAVE_BOX_HEIGHT + 1) {
+					// Open space over a lava sea has no floor to put a chest on.
+					if (openRun >= profile.minOpenHeight() && !(onLava && profile.avoidsLavaSeas())) {
 						return true;
 					}
 				} else {
 					openRun = 0;
+					onLava = state.getFluidState().is(FluidTags.LAVA);
 				}
 			}
 		}
@@ -291,8 +306,8 @@ public record LootChestFeature() implements Feature {
 		return false;
 	}
 
-	private static boolean tryPlaceCaveChest(WorldGenLevel level, RandomSource random, SplittableRandom chestRandom, int chunkMinX, int chunkMinZ) {
-		ResourceKey<LootTable> lootTable = chooseLootTable(chestRandom);
+	private static boolean tryPlaceCaveChest(WorldGenLevel level, RandomSource random, SplittableRandom chestRandom, DimensionProfile profile, int chunkMinX, int chunkMinZ) {
+		ResourceKey<LootTable> lootTable = chooseLootTable(chestRandom, profile);
 		List<BlockPos> floors = findCaveFloors(level, chunkMinX, chunkMinZ);
 
 		// Shuffle (repeatably), then give the large-cave test to a sample of them and keep the roomiest.
@@ -309,6 +324,11 @@ public record LootChestFeature() implements Feature {
 		for (int i = 0; i < Math.min(floors.size(), CAVE_SPOTS_TO_SCORE); i++) {
 			BlockPos spot = floors.get(i);
 			int score = openSpaceAround(level, spot);
+
+			// In the Nether nearly every spot is roomy, so also favor tall open space, where a chest can be seen from afar.
+			if (score >= CAVE_MIN_OPEN_BLOCKS && profile.prefersTallSpaces()) {
+				score += TALL_SPACE_WEIGHT * openHeightAbove(level, spot);
+			}
 
 			if (score > bestScore) {
 				bestScore = score;
@@ -368,6 +388,19 @@ public record LootChestFeature() implements Feature {
 		return true;
 	}
 
+	/** How many blocks above the spot are open before the first ceiling, up to a limit. */
+	private static int openHeightAbove(WorldGenLevel level, BlockPos floor) {
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+		for (int dy = 1; dy <= TALL_SPACE_MAX_HEIGHT; dy++) {
+			if (!isOpen(level.getBlockState(pos.set(floor.getX(), floor.getY() + dy, floor.getZ())))) {
+				return dy - 1;
+			}
+		}
+
+		return TALL_SPACE_MAX_HEIGHT;
+	}
+
 	/** Counts open blocks in a 9x9x5 box sitting on the floor spot. Returns 0 if there's lava nearby. */
 	private static int openSpaceAround(WorldGenLevel level, BlockPos floor) {
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -401,12 +434,14 @@ public record LootChestFeature() implements Feature {
 		return state.isAir() || (state.getFluidState().is(FluidTags.WATER) && !state.isSolid());
 	}
 
-	/** Solid ground a chest can sit on. Tree leaves and logs don't count, so chests end up under trees. */
+	/** Solid ground a chest can sit on. Parts of trees and huge fungi don't count, so chests end up under them. */
 	private static boolean isGround(BlockState state) {
 		return state.isSolid()
 				&& !state.canBeReplaced()
 				&& !state.is(BlockTags.LEAVES)
 				&& !state.is(BlockTags.LOGS)
+				&& !state.is(BlockTags.WART_BLOCKS)
+				&& !state.is(Blocks.SHROOMLIGHT)
 				&& state.getFluidState().isEmpty();
 	}
 
@@ -419,13 +454,13 @@ public record LootChestFeature() implements Feature {
 		return state.isAir() || state.canBeReplaced();
 	}
 
-	private static ResourceKey<LootTable> chooseLootTable(SplittableRandom chestRandom) {
+	private static ResourceKey<LootTable> chooseLootTable(SplittableRandom chestRandom, DimensionProfile profile) {
 		boolean rare = switch (SuperLootConfig.lootQuality()) {
 			case COMMON -> false;
 			case RARE -> true;
 			case MIXED -> chestRandom.nextDouble() < MIXED_RARE_CHANCE;
 		};
-		return rare ? SuperLoot.RARE_LOOT : SuperLoot.COMMON_LOOT;
+		return rare ? profile.rareLoot() : profile.commonLoot();
 	}
 
 	private static void placeChest(WorldGenLevel level, RandomSource random, BlockPos pos, ResourceKey<LootTable> lootTable) {
@@ -441,7 +476,7 @@ public record LootChestFeature() implements Feature {
 
 		removeUnsupportedBlocksAbove(level, pos);
 
-		SuperLoot.LOGGER.debug("Placed {} chest at {}", lootTable == SuperLoot.RARE_LOOT ? "rare" : "common", pos);
+		SuperLoot.LOGGER.debug("Placed {} chest at {}", DimensionProfile.lootName(lootTable), pos);
 	}
 
 	/**
@@ -472,16 +507,17 @@ public record LootChestFeature() implements Feature {
 		return amount.min + random.nextInt(amount.max - amount.min + 1);
 	}
 
-	/** Picks a different chunk (0-255 within the area) for each entry, so chests are spread out. */
-	private static int[] pickDistinctChunks(SplittableRandom random, int count) {
-		int[] chunks = new int[Math.min(count, CHUNKS_PER_AREA)];
+	/** Picks a different chunk (numbered from 0 within the area) for each entry, so chests are spread out. */
+	private static int[] pickDistinctChunks(SplittableRandom random, int count, int areaSize) {
+		int chunksPerArea = areaSize * areaSize;
+		int[] chunks = new int[Math.min(count, chunksPerArea)];
 
 		for (int i = 0; i < chunks.length; i++) {
 			int candidate;
 			boolean taken;
 
 			do {
-				candidate = random.nextInt(CHUNKS_PER_AREA);
+				candidate = random.nextInt(chunksPerArea);
 				taken = false;
 
 				for (int j = 0; j < i; j++) {

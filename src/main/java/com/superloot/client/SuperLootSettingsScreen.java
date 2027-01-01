@@ -36,8 +36,10 @@ public class SuperLootSettingsScreen extends Screen {
 				SuperLootConfig.surfaceChestAmount(), SuperLootConfig::setSurfaceChestAmount, x, y));
 		this.addRenderableWidget(cycle("superloot.option.cave_chest_amount", ChestAmount.values(),
 				SuperLootConfig.caveChestAmount(), SuperLootConfig::setCaveChestAmount, x, y + 24));
+		this.addRenderableWidget(cycle("superloot.option.nether_chest_amount", ChestAmount.values(),
+				SuperLootConfig.netherChestAmount(), SuperLootConfig::setNetherChestAmount, x, y + 48));
 		this.addRenderableWidget(cycle("superloot.option.loot_quality", LootQuality.values(),
-				SuperLootConfig.lootQuality(), SuperLootConfig::setLootQuality, x, y + 48));
+				SuperLootConfig.lootQuality(), SuperLootConfig::setLootQuality, x, y + 72));
 
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose())
 				.bounds(this.width / 2 - 100, this.height - 27, 200, 20)

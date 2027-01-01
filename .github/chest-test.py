@@ -1,4 +1,4 @@
-"""Boot-test helper: generates a 256x256 area on the running test server and checks SuperLoot's chests."""
+"""Boot-test helper: generates part of the Overworld and the Nether on the running test server and checks SuperLoot's chests."""
 import re, socket, struct, sys, time
 
 
@@ -30,35 +30,47 @@ def run(command):
     return answer
 
 
-# Far from spawn, one full 16x16-chunk area (a multiple of 256 blocks).
-run('forceload add 5120 5120 5375 5375')
-found = {}
-deadline = time.time() + 240
-stable_since = time.time()
-while time.time() < deadline:
-    log = open(sys.argv[1], errors='replace').read()
-    now = {}
-    for quality, x, y, z in re.findall(r'Placed (\w+) chest at .*?x=(-?\d+), y=(-?\d+), z=(-?\d+)', log):
-        if 5120 <= int(x) <= 5375 and 5120 <= int(z) <= 5375:
-            now[(int(x), int(y), int(z))] = quality
-    if now != found:
-        found, stable_since = now, time.time()
-    if len(found) >= 2 and time.time() - stable_since > 45:
-        break
-    time.sleep(3)
-
-print(len(found), 'chests in the area:', found)
-good = 0
-for (x, y, z), quality in found.items():
-    for _ in range(20):
-        answer = run(f'data get block {x} {y} {z} LootTable')
-        if 'superloot:chests/' + quality in answer:
-            good += 1
+def check(dimension, prefix, fewest, most):
+    """Generates 256x256 blocks (a whole Overworld area, or four Nether ones) and checks every chest in them."""
+    at = f'execute in minecraft:{dimension} '
+    # Far from spawn, and a multiple of 256 blocks.
+    run(at + 'run forceload add 5120 5120 5375 5375')
+    found = {}
+    deadline = time.time() + 240
+    stable_since = time.time()
+    while time.time() < deadline:
+        log = open(sys.argv[1], errors='replace').read()
+        now = {}
+        for quality, x, y, z in re.findall(r'Placed (\w+) chest at .*?x=(-?\d+), y=(-?\d+), z=(-?\d+)', log):
+            if quality in (prefix + 'common', prefix + 'rare') and 5120 <= int(x) <= 5375 and 5120 <= int(z) <= 5375:
+                now[(int(x), int(y), int(z))] = quality
+        if now != found:
+            found, stable_since = now, time.time()
+        if len(found) >= 2 and time.time() - stable_since > 45:
             break
-        time.sleep(2)
-loot = [run(f'loot spawn 5130 200 5130 loot superloot:chests/{q}') for q in ('common', 'rare')]
-if not found or good != len(found) or len(found) > 6:
-    raise SystemExit(f'Only {good} of {len(found)} chests were right')
-if not all('Dropped' in answer for answer in loot):
-    raise SystemExit('A loot table did not give any items')
-print('All chests and both loot tables are good')
+        time.sleep(3)
+
+    print(len(found), f'chests in the {dimension}:', found)
+    good = 0
+    for (x, y, z), quality in found.items():
+        for _ in range(20):
+            if 'superloot:chests/' + quality in run(f'{at}run data get block {x} {y} {z} LootTable'):
+                good += 1
+                break
+            time.sleep(2)
+        for block in ('air', 'cave_air', 'lava', 'nether_wart_block', 'warped_wart_block', 'shroomlight'):
+            if 'passed' in run(f'{at}if block {x} {y - 1} {z} minecraft:{block}').lower():
+                raise SystemExit(f'The chest at {x} {y} {z} sits on {block}')
+        if dimension == 'the_nether' and not 2 <= y <= 116:
+            raise SystemExit(f'The chest at {x} {y} {z} is at a bad height')
+    if good != len(found) or not fewest <= len(found) <= most:
+        raise SystemExit(f'{dimension}: {good} of {len(found)} chests were right; expected {fewest} to {most} chests')
+    for quality in ('common', 'rare'):
+        if 'Dropped' not in run(f'loot spawn 5130 200 5130 loot superloot:chests/{prefix}{quality}'):
+            raise SystemExit(f'The {prefix}{quality} loot table did not give any items')
+
+
+# The settings are on High: 2-3 chests of each kind per area.
+check('overworld', '', 1, 6)
+check('the_nether', 'nether_', 6, 12)
+print('All chests and all four loot tables are good')

@@ -2,8 +2,9 @@
 /**
  * SuperLoot for Minecraft Bedrock Edition.
  *
- * Puts loot chests in the Overworld: on the surface (on land, or on the sea/lake/river floor) and
- * in large caves. The world is split into 256x256 block areas (16x16 chunks). The first time a
+ * Puts loot chests in the Overworld, on the surface (on land, or on the sea/lake/river floor) and
+ * in large caves, and in the open parts of the Nether. Each dimension is split into areas: 256x256
+ * blocks (16x16 chunks) in the Overworld, 128x128 blocks (8x8 chunks) in the Nether. The first time a
  * player comes near an area, SuperLoot decides how many chests the area gets (using the pack
  * settings at that moment) and saves that plan in the world. Chests are then placed as the
  * chunks they belong to are loaded, a few chunks away from players.
@@ -17,9 +18,21 @@ import { world, system, BlockPermutation, BlockVolume, LiquidType } from "@minec
 // Tunables
 // ---------------------------------------------------------------------------------------------
 
-/** 16 chunks x 16 blocks = 256 blocks per side. */
-const AREA_CHUNKS = 16;
-const CHUNKS_PER_AREA = AREA_CHUNKS * AREA_CHUNKS;
+/**
+ * @typedef {"s" | "k" | "n"} Kind  surface, cave or Nether chest
+ * @typedef {{ id: string, areaChunks: number, propPrefix: string, salt: number, kinds: Kind[], tallSpaces: boolean, loot: [string, string] }} Dim
+ */
+
+/**
+ * The dimensions SuperLoot works in. `areaChunks` is the side of an area in chunks, `loot` the common and rare tables.
+ * Nether areas are smaller because fog, walls and several levels of terrain hide most chests there. `tallSpaces`
+ * puts chests where the open space is tallest, so they can be seen from further away.
+ * @type {Dim[]}
+ */
+const DIMENSIONS = [
+	{ id: "minecraft:overworld", areaChunks: 16, propPrefix: "superloot:area:", salt: 0, kinds: ["s", "k"], tallSpaces: false, loot: ["superloot/common", "superloot/rare"] },
+	{ id: "minecraft:nether", areaChunks: 8, propPrefix: "superloot:nether:", salt: 0x4e455448, kinds: ["n"], tallSpaces: true, loot: ["superloot/nether_common", "superloot/nether_rare"] },
+];
 
 /** Each chest gets this many possible chunks; if one doesn't work out, the next is tried. */
 const SURFACE_CANDIDATES = 4;
@@ -56,10 +69,10 @@ const CAVE_BOX_HEIGHT = 5;
 const CAVE_MIN_OPEN_BLOCKS = 260;
 const CAVE_SPOTS_TO_SCORE = 60;
 
-const LOOT_COMMON = "superloot/common";
-const LOOT_RARE = "superloot/rare";
+// Where tall spaces are favored: how much each open block above a spot counts, and how far up to look.
+const TALL_SPACE_WEIGHT = 5;
+const TALL_SPACE_MAX_HEIGHT = 40;
 
-const PROP_PREFIX = "superloot:area:";
 const RETRY_COOLDOWN_TICKS = 200;
 
 // ---------------------------------------------------------------------------------------------
@@ -76,8 +89,8 @@ const WATER_PLANTS = new Set(["minecraft:kelp", "minecraft:seagrass", "minecraft
 /** Soft blocks a chest may replace even though water doesn't wash them away. */
 const EXTRA_SOFT = new Set(["minecraft:snow_layer", ...WATER_PLANTS]);
 
-/** Things that aren't ground even though they're solid: tree parts, cactus, bamboo, containers... */
-const NOT_GROUND = /leaves|_log$|_wood$|_stem$|_hyphae$|mushroom_block|mangrove_roots|^minecraft:(cactus|bamboo|chest|trapped_chest|barrier|bedrock)$/;
+/** Things that aren't ground even though they're solid: parts of trees and huge fungi, cactus, bamboo, containers... */
+const NOT_GROUND = /leaves|_log$|_wood$|_stem$|_hyphae$|mushroom_block|mangrove_roots|wart_block$|^minecraft:(cactus|bamboo|shroomlight|chest|trapped_chest|barrier|bedrock)$/;
 
 /** @param {import("@minecraft/server").Block} b */
 function isWater(b) {
@@ -161,6 +174,7 @@ function readSettings() {
 	return {
 		surface: setting(s["superloot:surface_chests"], AMOUNT_OPTIONS, 0, 2),
 		cave: setting(s["superloot:cave_chests"], AMOUNT_OPTIONS, 0, 2),
+		nether: setting(s["superloot:nether_chests"], AMOUNT_OPTIONS, 0, 2),
 		quality: setting(s["superloot:loot_quality"], QUALITY_OPTIONS, 1, 1),
 	};
 }
@@ -239,28 +253,30 @@ function randInt(rng, n) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * @typedef {{ c: number[], r: number }} PlannedChest  candidate chunk indexes (0-255) and rare flag
- * @typedef {{ s: PlannedChest[], k: PlannedChest[] }} AreaPlan  surface and cave chests still to place
+ * @typedef {{ c: number[], r: number }} PlannedChest  candidate chunks (numbered from 0 within the area) and rare flag
+ * @typedef {Partial<Record<Kind, PlannedChest[]>>} AreaPlan  chests still to place, by kind
  */
 
 /** @type {Map<string, AreaPlan>} */
 const planCache = new Map();
 
 /**
+ * @param {Dim} d
  * @param {number} ax
  * @param {number} az
  */
-function propKey(ax, az) {
-	return `${PROP_PREFIX}${ax}:${az}`;
+function propKey(d, ax, az) {
+	return `${d.propPrefix}${ax}:${az}`;
 }
 
 /**
+ * @param {Dim} d
  * @param {number} ax
  * @param {number} az
  * @returns {AreaPlan}
  */
-function getPlan(ax, az) {
-	const key = propKey(ax, az);
+function getPlan(d, ax, az) {
+	const key = propKey(d, ax, az);
 	const cached = planCache.get(key);
 
 	if (cached) {
@@ -272,15 +288,24 @@ function getPlan(ax, az) {
 	const saved = world.getDynamicProperty(key);
 
 	if (typeof saved === "string") {
+		/** @type {Record<string, unknown>} */
+		let parsed = {};
+
 		try {
-			const parsed = JSON.parse(saved);
-			plan = { s: Array.isArray(parsed.s) ? parsed.s : [], k: Array.isArray(parsed.k) ? parsed.k : [] };
+			parsed = JSON.parse(saved) ?? {};
 		} catch {
-			plan = { s: [], k: [] };
+			// Unreadable: treat the area as done.
+		}
+
+		plan = {};
+
+		for (const kind of d.kinds) {
+			const list = parsed[kind];
+			plan[kind] = Array.isArray(list) ? list : [];
 		}
 	} else {
-		plan = createPlan(ax, az);
-		savePlan(ax, az, plan);
+		plan = createPlan(d, ax, az);
+		savePlan(d, ax, az, plan);
 	}
 
 	planCache.set(key, plan);
@@ -294,23 +319,25 @@ function getPlan(ax, az) {
 }
 
 /**
+ * @param {Dim} d
  * @param {number} ax
  * @param {number} az
  * @param {AreaPlan} plan
  */
-function savePlan(ax, az, plan) {
-	world.setDynamicProperty(propKey(ax, az), JSON.stringify(plan));
+function savePlan(d, ax, az, plan) {
+	world.setDynamicProperty(propKey(d, ax, az), JSON.stringify(plan));
 }
 
 /**
  * Works out how many chests an area gets and the chunks each one may go in.
+ * @param {Dim} d
  * @param {number} ax
  * @param {number} az
  * @returns {AreaPlan}
  */
-function createPlan(ax, az) {
+function createPlan(d, ax, az) {
 	const settings = readSettings();
-	const rng = mulberry32(mix32(seedHash ^ Math.imul(ax, 0x27d4eb2d) ^ Math.imul(az, 0x165667b1) ^ 0x53555052));
+	const rng = mulberry32(mix32(seedHash ^ Math.imul(ax, 0x27d4eb2d) ^ Math.imul(az, 0x165667b1) ^ 0x53555052 ^ d.salt));
 	const used = new Set();
 
 	/** @param {number} amount @param {number} candidates */
@@ -325,7 +352,7 @@ function createPlan(ax, az) {
 			const c = [];
 
 			while (c.length < candidates) {
-				const idx = randInt(rng, CHUNKS_PER_AREA);
+				const idx = randInt(rng, d.areaChunks * d.areaChunks);
 
 				if (!used.has(idx)) {
 					used.add(idx);
@@ -340,7 +367,15 @@ function createPlan(ax, az) {
 		return chests;
 	};
 
-	return { s: makeChests(settings.surface, SURFACE_CANDIDATES), k: makeChests(settings.cave, CAVE_CANDIDATES) };
+	const amounts = { s: settings.surface, k: settings.cave, n: settings.nether };
+	/** @type {AreaPlan} */
+	const plan = {};
+
+	for (const kind of d.kinds) {
+		plan[kind] = makeChests(amounts[kind], kind === "s" ? SURFACE_CANDIDATES : CAVE_CANDIDATES);
+	}
+
+	return plan;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -348,7 +383,7 @@ function createPlan(ax, az) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * @typedef {{ ax: number, az: number, kind: "s" | "k", chest: PlannedChest, idx: number, cx: number, cz: number }} Job
+ * @typedef {{ d: Dim, ax: number, az: number, kind: Kind, chest: PlannedChest, idx: number, cx: number, cz: number }} Job
  */
 
 let busy = false;
@@ -380,12 +415,14 @@ function chunkLoaded(dim, cx, cz, withNeighbors) {
 }
 
 /**
+ * @param {Dim} d
  * @param {import("@minecraft/server").Dimension} dim
- * @param {{ cx: number, cz: number }[]} players chunk positions of all players in the Overworld
+ * @param {{ cx: number, cz: number }[]} players chunk positions of all players in this dimension
  * @returns {Job | undefined}
  */
-function findWork(dim, players) {
+function findWork(d, dim, players) {
 	const now = system.currentTick;
+	const AREA_CHUNKS = d.areaChunks;
 
 	for (const p of players) {
 		const ax0 = Math.floor((p.cx - MAX_PLAYER_DISTANCE) / AREA_CHUNKS);
@@ -395,10 +432,10 @@ function findWork(dim, players) {
 
 		for (let ax = ax0; ax <= ax1; ax++) {
 			for (let az = az0; az <= az1; az++) {
-				const plan = getPlan(ax, az);
+				const plan = getPlan(d, ax, az);
 
-				for (const kind of /** @type {const} */ (["s", "k"])) {
-					for (const chest of plan[kind]) {
+				for (const kind of d.kinds) {
+					for (const chest of plan[kind] ?? []) {
 						for (const idx of chest.c) {
 							const cx = ax * AREA_CHUNKS + (idx % AREA_CHUNKS);
 							const cz = az * AREA_CHUNKS + Math.floor(idx / AREA_CHUNKS);
@@ -412,17 +449,17 @@ function findWork(dim, players) {
 								continue;
 							}
 
-							const jobKey = `${ax}:${az}:${kind}:${idx}`;
+							const jobKey = `${kind}:${ax}:${az}:${idx}`;
 
 							if ((retryAfter.get(jobKey) ?? 0) > now) {
 								continue;
 							}
 
-							if (!chunkLoaded(dim, cx, cz, kind === "k")) {
+							if (!chunkLoaded(dim, cx, cz, kind !== "s")) {
 								continue;
 							}
 
-							return { ax, az, kind, chest, idx, cx, cz };
+							return { d, ax, az, kind, chest, idx, cx, cz };
 						}
 					}
 				}
@@ -439,7 +476,7 @@ function findWork(dim, players) {
  */
 function finishJob(job, result) {
 	if (result === "retry") {
-		retryAfter.set(`${job.ax}:${job.az}:${job.kind}:${job.idx}`, system.currentTick + RETRY_COOLDOWN_TICKS);
+		retryAfter.set(`${job.kind}:${job.ax}:${job.az}:${job.idx}`, system.currentTick + RETRY_COOLDOWN_TICKS);
 
 		if (retryAfter.size > 1024) {
 			retryAfter.clear();
@@ -448,8 +485,8 @@ function finishJob(job, result) {
 		return;
 	}
 
-	const plan = getPlan(job.ax, job.az);
-	const list = plan[job.kind];
+	const plan = getPlan(job.d, job.ax, job.az);
+	const list = plan[job.kind] ?? [];
 	const i = list.indexOf(job.chest);
 
 	if (i < 0) {
@@ -466,7 +503,7 @@ function finishJob(job, result) {
 		}
 	}
 
-	savePlan(job.ax, job.az, plan);
+	savePlan(job.d, job.ax, job.az, plan);
 }
 
 /**
@@ -512,7 +549,7 @@ function* placeSurfaceChest(dim, job) {
 		const spot = findSurfaceSpot(dim, x, z);
 
 		if (spot) {
-			placeChest(spot, job.chest.r === 1);
+			placeChest(spot, job.d.loot[job.chest.r]);
 			return "placed";
 		}
 
@@ -567,7 +604,8 @@ function findSurfaceSpot(dim, x, z) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Looks for the roomiest spot on a large cave's floor in this chunk.
+ * Looks for the roomiest spot on a large cave's floor in this chunk. The Nether works the same way: it's one
+ * big cave under a bedrock roof.
  * @param {import("@minecraft/server").Dimension} dim
  * @param {Job} job
  * @returns {Generator<void, "placed" | "failed", void>}
@@ -709,7 +747,19 @@ function* placeCaveChest(dim, job) {
 		}
 
 		if (!lava && open >= CAVE_MIN_OPEN_BLOCKS) {
-			scored.push({ pos, score: open });
+			let score = open;
+
+			if (job.d.tallSpaces) {
+				let height = 0;
+
+				while (height < TALL_SPACE_MAX_HEIGHT && at(pos.x, pos.y + height + 1, pos.z) === 1) {
+					height++;
+				}
+
+				score += TALL_SPACE_WEIGHT * height;
+			}
+
+			scored.push({ pos, score });
 		}
 	}
 
@@ -721,7 +771,7 @@ function* placeCaveChest(dim, job) {
 		const below = target.below();
 
 		if (below && isGround(below) && canPutChestIn(target)) {
-			placeChest(target, job.chest.r === 1);
+			placeChest(target, job.d.loot[job.chest.r]);
 			return "placed";
 		}
 	}
@@ -737,9 +787,9 @@ const DIRECTIONS = ["north", "south", "east", "west"];
 
 /**
  * @param {import("@minecraft/server").Block} block
- * @param {boolean} rare
+ * @param {string} lootTable
  */
-function placeChest(block, rare) {
+function placeChest(block, lootTable) {
 	const underWater = holdsWater(block);
 
 	// Remove the rest of any tall plant above (tall grass, kelp...) from the top down, so nothing pops off as items.
@@ -767,15 +817,15 @@ function placeChest(block, rare) {
 		}
 	}
 
-	fillChest(block, rare);
+	fillChest(block, lootTable);
 }
 
 /**
  * Rolls the loot table and spreads the items across random slots, like vanilla chests.
  * @param {import("@minecraft/server").Block} block
- * @param {boolean} rare
+ * @param {string} lootTable
  */
-function fillChest(block, rare) {
+function fillChest(block, lootTable) {
 	const container = block.getComponent("minecraft:inventory")?.container;
 
 	if (!container) {
@@ -783,10 +833,10 @@ function fillChest(block, rare) {
 	}
 
 	const manager = world.getLootTableManager();
-	const table = manager.getLootTable(rare ? LOOT_RARE : LOOT_COMMON);
+	const table = manager.getLootTable(lootTable);
 
 	if (!table) {
-		console.warn("[SuperLoot] Loot table missing: " + (rare ? LOOT_RARE : LOOT_COMMON));
+		console.warn("[SuperLoot] Loot table missing: " + lootTable);
 		return;
 	}
 
@@ -815,33 +865,43 @@ function fillChest(block, rare) {
 // Main loop
 // ---------------------------------------------------------------------------------------------
 
+let turn = 0;
+
 function tick() {
 	if (busy) {
 		return;
 	}
 
-	const overworld = world.getDimension("minecraft:overworld");
-	const players = world
-		.getPlayers()
-		.filter((p) => p.dimension.id === "minecraft:overworld")
-		.map((p) => ({ cx: Math.floor(p.location.x / 16), cz: Math.floor(p.location.z / 16) }));
+	const everyone = world.getPlayers();
 
-	if (players.length === 0) {
-		return;
-	}
+	// Take turns on which dimension goes first, so players in one never hold up chests in the other.
+	turn = (turn + 1) % DIMENSIONS.length;
 
-	const job = findWork(overworld, players);
+	for (let i = 0; i < DIMENSIONS.length; i++) {
+		const d = DIMENSIONS[(turn + i) % DIMENSIONS.length];
+		const players = everyone
+			.filter((p) => p.dimension.id === d.id)
+			.map((p) => ({ cx: Math.floor(p.location.x / 16), cz: Math.floor(p.location.z / 16) }));
 
-	if (job) {
-		busy = true;
-		system.runJob(runJob(overworld, job));
+		if (players.length === 0) {
+			continue;
+		}
+
+		const dim = world.getDimension(d.id);
+		const job = findWork(d, dim, players);
+
+		if (job) {
+			busy = true;
+			system.runJob(runJob(dim, job));
+			return;
+		}
 	}
 }
 
 world.afterEvents.worldLoad.subscribe(() => {
 	seedHash = hashString(world.seed);
 	const s = readSettings();
-	console.log(`[SuperLoot] Ready: surface chests ${s.surface}, cave chests ${s.cave}, loot quality ${s.quality}`);
+	console.log(`[SuperLoot] Ready: surface chests ${s.surface}, cave chests ${s.cave}, Nether chests ${s.nether}, loot quality ${s.quality}`);
 
 	system.runInterval(() => {
 		try {

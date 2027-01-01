@@ -35,6 +35,11 @@ function normalizeLoot(table) {
     return m.map((f) => {
       const { type, function: fn, ...rest } = f;
       const name = (type ?? fn).replace("minecraft:", "");
+      // "Any level of Soul Speed" is written differently in each edition.
+      if (rest.options === "minecraft:soul_speed" || (name === "specific_enchants" && rest.enchants?.[0]?.id === "soul_speed")) {
+        if (rest.enchants) assert.deepEqual(rest.enchants, [{ id: "soul_speed", level: [1, 3] }]);
+        return ["soul_speed"];
+      }
       // Java's "#on_random_loot" enchantment list includes treasure enchantments; Bedrock says "treasure": true.
       if (rest.options === "#on_random_loot" || rest.options === "#minecraft:on_random_loot") {
         delete rest.options;
@@ -51,9 +56,10 @@ function normalizeLoot(table) {
   }));
 }
 
-for (const kind of ["common", "rare"]) {
+for (const kind of ["common", "rare", "nether_common", "nether_rare"]) {
   await test(`the ${kind} chest loot matches the Java version's`, () => {
-    const java = normalizeLoot(json(join(here, "java-loot", `${kind}.json`)));
+    // Bedrock has no spectral arrows, so those chests hold ordinary ones.
+    const java = normalizeLoot(JSON.parse(readFileSync(join(here, "java-loot", `${kind}.json`), "utf8").replace("minecraft:spectral_arrow", "minecraft:arrow")));
     const bedrock = normalizeLoot(json(join(pack, "loot_tables", "superloot", `${kind}.json`)));
     assert.deepEqual(bedrock, java);
   });
@@ -64,20 +70,20 @@ for (const kind of ["common", "rare"]) {
 const manifest = json(join(pack, "manifest.json"));
 const script = readFileSync(join(pack, "scripts", "main.js"), "utf8");
 
-await test("pack settings: three dropdowns, worded and defaulted like the Java settings screen, read by the script", () => {
+await test("pack settings: four dropdowns, worded and defaulted like the Java settings screen, read by the script", () => {
   const drops = manifest.settings.filter((s) => s.type === "dropdown");
-  assert.deepEqual(drops.map((d) => d.name), ["superloot:surface_chests", "superloot:cave_chests", "superloot:loot_quality"]);
-  for (const d of drops.slice(0, 2)) {
+  assert.deepEqual(drops.map((d) => d.name), ["superloot:surface_chests", "superloot:cave_chests", "superloot:nether_chests", "superloot:loot_quality"]);
+  for (const d of drops.slice(0, 3)) {
     assert.deepEqual(d.options.map((o) => o.text), ["Off", "Low (0-1)", "Medium (1-2)", "High (2-3)"]);
     assert.equal(d.default, "medium");
     assert.ok(script.includes(`"${d.name}"`));
   }
-  assert.deepEqual(drops[2].options.map((o) => o.text), ["Common", "Mixed", "Rare"]);
-  assert.equal(drops[2].default, "common");
+  assert.deepEqual(drops[3].options.map((o) => o.text), ["Common", "Mixed", "Rare"]);
+  assert.equal(drops[3].default, "common");
   const amounts = JSON.parse(/AMOUNT_OPTIONS = (\[[^\]]*\])/.exec(script)[1]);
   const qualities = JSON.parse(/QUALITY_OPTIONS = (\[[^\]]*\])/.exec(script)[1]);
   assert.deepEqual(amounts, drops[0].options.map((o) => o.name));
-  assert.deepEqual(qualities, drops[2].options.map((o) => o.name));
+  assert.deepEqual(qualities, drops[3].options.map((o) => o.name));
 });
 
 // ------------------------------------------------------------------ 3. the script
@@ -229,6 +235,63 @@ await test("surface chests replace grass and seagrass and take tall plants above
     assert.ok(c.y === 64 || c.y === 46, `y ${c.y}`);
     if (c.y === 46) assert.ok(mock.isWaterlogged(c.x, c.y, c.z), "seagrass counts as water");
   }
+});
+
+// ------------------------------------------------------------------ the Nether
+
+/** Like explore(), but round four Nether areas: (0,0) to (1,1), chunks 0-15. */
+async function exploreNether(settings) {
+  await explore(settings, false);
+  for (const cx of [-3, 4, 11, 18]) {
+    for (const cz of [-3, 4, 11, 18]) {
+      mock.playerAtChunk(cx, cz, "minecraft:nether");
+      mock.step(900);
+    }
+  }
+}
+const netherPlan = (ax, az) => JSON.parse(mock.world.getDynamicProperty(`superloot:nether:${ax}:${az}`));
+
+await test("the Nether gets 1-2 chests in each 128x128 area on Medium: on solid ground, clear of the lava sea, never on the roof", async () => {
+  await exploreNether({});
+  const all = mock.chests(true).filter(inArea);
+  for (const ax of [0, 1]) {
+    for (const az of [0, 1]) {
+      const n = all.filter((c) => c.x >> 7 === ax && c.z >> 7 === az).length;
+      assert.ok(n >= 1 && n <= 2, `area ${ax},${az}: ${n}`);
+      assert.deepEqual(netherPlan(ax, az), { n: [] });
+    }
+  }
+  for (const c of all) {
+    assert.equal(c.y, 41, JSON.stringify(c));
+    assert.ok(c.x < 64 || c.x >= 128, `over the lava sea: ${JSON.stringify(c)}`);
+    assert.deepEqual(c.items.map((i) => i.typeId).sort(), ["superloot/nether_common:item1", "superloot/nether_common:item2"]);
+  }
+  assert.equal(mock.chests().length, 0, "nothing in the Overworld while the only player is in the Nether");
+});
+
+await test("Nether High / Rare: 2-3 per area from the Nether's rare table; Nether Off: none", async () => {
+  await exploreNether({ "superloot:nether_chests": "high", "superloot:loot_quality": "rare" });
+  const n = mock.chests(true).filter((c) => c.x >= 0 && c.x < 128 && c.z >= 0 && c.z < 128).length;
+  assert.ok(n >= 2 && n <= 3, `${n}`);
+  assert.ok(mock.lootRolls.every((p) => p === "superloot/nether_rare"));
+  await exploreNether({ "superloot:nether_chests": "off" });
+  assert.equal(mock.chests(true).length, 0);
+});
+
+await test("Nether chests favor tall open places", async () => {
+  await explore({ "superloot:nether_chests": "high" }, false, () => {
+    // A low ceiling everywhere except a strip two blocks wide in each chunk.
+    mock.terrain.netherTop = (x) => ((x & 15) > 1 ? 47 : 99);
+  });
+  for (const cx of [-3, 4, 11]) {
+    for (const cz of [-3, 4, 11]) {
+      mock.playerAtChunk(cx, cz, "minecraft:nether");
+      mock.step(900);
+    }
+  }
+  const all = mock.chests(true).filter((c) => c.x >= 0 && c.x < 128 && c.z >= 0 && c.z < 128);
+  assert.ok(all.length >= 2);
+  for (const c of all) assert.ok((c.x & 15) <= 1, `${JSON.stringify(c)} isn't in the tall strip`);
 });
 
 rmSync(work, { recursive: true, force: true });

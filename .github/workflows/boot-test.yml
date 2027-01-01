@@ -42,16 +42,16 @@ jobs:
           echo "CODE FINGERPRINT $(find build/classes -name '*.class' | sort | xargs sha256sum | sha256sum | cut -c1-16)"
           mkdir -p run
           echo "eula=true" > run/eula.txt
-          printf 'online-mode=false\nenable-rcon=true\nrcon.port=25575\nrcon.password=boot-test\n' > run/server.properties
+          printf 'online-mode=false\nenable-rcon=true\nrcon.port=25575\nrcon.password=boot-test\nmax-tick-time=-1\npause-when-empty-seconds=-1\n' > run/server.properties
           mkdir -p run/config
-          echo '{"surface_chest_amount":"high","cave_chest_amount":"high","loot_quality":"mixed"}' > run/config/superloot.json
+          echo '{"surface_chest_amount":"high","cave_chest_amount":"high","nether_chest_amount":"high","loot_quality":"mixed"}' > run/config/superloot.json
           (timeout -k 30 900 ./gradlew ${{ matrix.props }} -PbootTest runServer --console=plain > server.log 2>&1; echo "BOOT-TEST EXIT $?" >> server.log) &
           for i in $(seq 1 400); do
             grep -qE 'Done \([0-9.]+s\)|BOOT-TEST EXIT' server.log && break
             sleep 2
           done
           sleep 5
-          # Generate one whole 256x256 area and look for real chests with SuperLoot's loot in them.
+          # Generate 256x256 blocks of the Overworld and the Nether and look for real chests with SuperLoot's loot in them.
           python3 .github/chest-test.py server.log > chests.log 2>&1 && CHESTS=0 || CHESTS=$?
           pkill -f 'devlaunchinjector|KnotServer|KnotClient|runServer' || true
           sleep 3

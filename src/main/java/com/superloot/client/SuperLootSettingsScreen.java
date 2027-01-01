@@ -29,6 +29,8 @@ public class SuperLootSettingsScreen extends OptionsSubScreen {
 					SuperLootConfig.surfaceChestAmount(), SuperLootConfig::setSurfaceChestAmount));
 			this.list.addBig(enumOption("superloot.option.cave_chest_amount", ChestAmount.class,
 					SuperLootConfig.caveChestAmount(), SuperLootConfig::setCaveChestAmount));
+			this.list.addBig(enumOption("superloot.option.nether_chest_amount", ChestAmount.class,
+					SuperLootConfig.netherChestAmount(), SuperLootConfig::setNetherChestAmount));
 			this.list.addBig(enumOption("superloot.option.loot_quality", LootQuality.class,
 					SuperLootConfig.lootQuality(), SuperLootConfig::setLootQuality));
 		}

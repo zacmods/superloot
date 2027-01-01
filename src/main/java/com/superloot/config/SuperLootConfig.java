@@ -21,7 +21,7 @@ import com.superloot.SuperLoot;
  * Changes apply to land that hasn't been explored yet; chests already in the world stay as they are.
  */
 public final class SuperLootConfig {
-	/** How many chests appear in each 256x256 block area. */
+	/** How many chests appear in each area: 256x256 blocks in the Overworld, 128x128 in the Nether. */
 	public enum ChestAmount {
 		OFF(0, 0),
 		LOW(0, 1),
@@ -52,6 +52,7 @@ public final class SuperLootConfig {
 
 	private static volatile ChestAmount surfaceChestAmount = ChestAmount.MEDIUM;
 	private static volatile ChestAmount caveChestAmount = ChestAmount.MEDIUM;
+	private static volatile ChestAmount netherChestAmount = ChestAmount.MEDIUM;
 	private static volatile LootQuality lootQuality = LootQuality.COMMON;
 
 	private SuperLootConfig() {
@@ -65,6 +66,10 @@ public final class SuperLootConfig {
 		return caveChestAmount;
 	}
 
+	public static ChestAmount netherChestAmount() {
+		return netherChestAmount;
+	}
+
 	public static LootQuality lootQuality() {
 		return lootQuality;
 	}
@@ -75,6 +80,10 @@ public final class SuperLootConfig {
 
 	public static void setCaveChestAmount(ChestAmount value) {
 		caveChestAmount = value;
+	}
+
+	public static void setNetherChestAmount(ChestAmount value) {
+		netherChestAmount = value;
 	}
 
 	public static void setLootQuality(LootQuality value) {
@@ -95,6 +104,7 @@ public final class SuperLootConfig {
 				ChestAmount oldSurface = readEnum(json, "chest_amount", ChestAmount.class, ChestAmount.MEDIUM);
 				surfaceChestAmount = readEnum(json, "surface_chest_amount", ChestAmount.class, oldSurface);
 				caveChestAmount = readEnum(json, "cave_chest_amount", ChestAmount.class, ChestAmount.MEDIUM);
+				netherChestAmount = readEnum(json, "nether_chest_amount", ChestAmount.class, ChestAmount.MEDIUM);
 				lootQuality = readEnum(json, "loot_quality", LootQuality.class, LootQuality.COMMON);
 			} catch (Exception e) {
 				SuperLoot.LOGGER.warn("Could not read {}, using default settings", file, e);
@@ -107,9 +117,10 @@ public final class SuperLootConfig {
 
 	public static void save() {
 		JsonObject json = new JsonObject();
-		json.addProperty("_help_chest_amounts", "off, low = 0-1, medium = 1-2, high = 2-3 chests per 256x256 block area");
+		json.addProperty("_help_chest_amounts", "off, low = 0-1, medium = 1-2, high = 2-3 chests per 256x256 block area (128x128 in the Nether)");
 		json.addProperty("surface_chest_amount", surfaceChestAmount.name().toLowerCase(Locale.ROOT));
 		json.addProperty("cave_chest_amount", caveChestAmount.name().toLowerCase(Locale.ROOT));
+		json.addProperty("nether_chest_amount", netherChestAmount.name().toLowerCase(Locale.ROOT));
 		json.addProperty("_help_loot_quality", "common = everyday supplies, mixed = mostly common with some rare, rare = treasure");
 		json.addProperty("loot_quality", lootQuality.name().toLowerCase(Locale.ROOT));
 

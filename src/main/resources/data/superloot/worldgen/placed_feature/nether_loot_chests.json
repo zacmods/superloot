@@ -1,0 +1,7 @@
+{
+  "feature": {
+    "type": "superloot:nether_loot_chests",
+    "config": {}
+  },
+  "placement": []
+}

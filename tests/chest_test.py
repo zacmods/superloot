@@ -2,11 +2,12 @@
 """Generates real land on a running test server and checks where SuperLoot put its chests.
 
 Usage: chest_test.py <server run folder>
-The server needs RCON on (port 25575, password "superloot") and the default SuperLoot settings.
+The server needs RCON on (port 25575, password "superloot").
 Used by .github/workflows/chest-test.yml. Python standard library only.
 """
 import collections
 import gzip
+import json
 import math
 import pathlib
 import socket
@@ -17,7 +18,8 @@ import zlib
 
 AREAS = 4  # a 4x4 square of 256x256 block areas in the Nether
 OVERWORLD_AREAS = 2
-MAX_PER_AREA = 2  # the Medium setting
+AMOUNTS = {"off": (0, 0), "low": (0, 1), "medium": (1, 2), "high": (2, 3)}
+VIEW = 96  # how far you can see through the fog in the Nether, in blocks
 CHESTS = "superloot:chests/"
 
 
@@ -159,8 +161,51 @@ def find_chests(chunks, areas):
     return sorted(found)
 
 
+SEE_THROUGH = {"air", "cave_air", "fire", "soul_fire", "crimson_roots", "warped_roots", "nether_sprouts", "crimson_fungus",
+               "warped_fungus", "weeping_vines", "weeping_vines_plant", "twisting_vines", "twisting_vines_plant"}
+
+
+def in_view(chunks, eye, chest):
+    """Whether nothing solid is between a flying player's eyes and a chest (aiming at its middle and its top)."""
+    for target in ((chest[0] + 0.5, chest[1] + 0.5, chest[2] + 0.5), (chest[0] + 0.5, chest[1] + 1.2, chest[2] + 0.5)):
+        steps = int(math.dist(eye, target) * 2)
+        for i in range(steps):
+            x, y, z = (math.floor(a + (b - a) * i / steps) for a, b in zip(eye, target))
+            if (x, y, z) == chest[:3]:
+                return True
+            if block_at(chunks, x, y, z) not in SEE_THROUGH:
+                break
+        else:
+            return True
+    return False
+
+
+def fly(chunks, chests, size):
+    """Flies straight lines over the test land at a few heights and reports how many chests come into view."""
+    blocks = seen_total = close_total = 0
+    for height in (50, 70, 90):
+        for line in range(128, size, 256):
+            for along_x in (True, False):
+                close, seen = set(), set()
+                for step in range(0, size, 8):
+                    eye = (step + 0.5, height + 0.5, line + 0.5) if along_x else (line + 0.5, height + 0.5, step + 0.5)
+                    near = [c for c in chests if c not in seen and math.dist(eye, c[:3]) <= VIEW]
+                    close.update(near)
+                    if near and block_at(chunks, *map(math.floor, eye)) in SEE_THROUGH:
+                        seen.update(c for c in near if in_view(chunks, eye, c))
+                blocks += size
+                seen_total += len(seen)
+                close_total += len(close)
+    rate = seen_total * 1000 / blocks
+    print(f"  Flying straight: {rate:.1f} chests come into view per 1000 blocks ({close_total * 1000 / blocks:.1f} are within {VIEW} blocks)")
+    return rate
+
+
 def main():
     run_dir = pathlib.Path(sys.argv[1])
+    settings = json.loads((run_dir / "config/superloot.json").read_text())
+    low, high = AMOUNTS[settings["nether_chest_amount"]]
+    print(f"Settings: {settings}")
     rcon = Rcon()
     problems = []
 
@@ -212,10 +257,13 @@ def main():
             problems.append(f"Nether chest at {x} {y} {z} has {table} loot")
     counts = collections.Counter(per_area[ax, az] for ax in range(AREAS) for az in range(AREAS))
     print(f"  chests per area: {dict(sorted(counts.items()))}")
-    if max(per_area.values(), default=0) > MAX_PER_AREA:
+    print(f"  {len(chests) / AREAS ** 2:.2f} chests per area; the setting asks for {(low + high) / 2}")
+    fly(nether, chests, AREAS * 256)
+    if max(per_area.values(), default=0) > high:
         problems.append("An area has more chests than the setting allows")
-    if counts[0] > AREAS * AREAS // 4:
-        problems.append(f"{counts[0]} of {AREAS * AREAS} Nether areas have no chest")
+    short = sum(n for count, n in counts.items() if count < low)
+    if short > AREAS * AREAS // 4:
+        problems.append(f"{short} of {AREAS * AREAS} Nether areas have fewer chests than the setting's minimum")
     if near_lava > len(chests) // 4:  # a little is fine: lava can flow in after the land is made
         problems.append(f"{near_lava} of {len(chests)} Nether chests are near lava")
 

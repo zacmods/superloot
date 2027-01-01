@@ -3,7 +3,7 @@
 	"id": "superloot",
 	"version": "${version}",
 	"name": "SuperLoot",
-	"description": "Scatters loot chests across the Overworld: 0-3 chests on the surface (on land or the sea floor) and 0-3 more in large caves, in every 256x256 block area. Choose how many chests appear and how good the loot is in the settings.",
+	"description": "Scatters loot chests across the Overworld and the Nether: 0-3 chests on the surface (on land or the sea floor), 0-3 more in large caves, and 0-3 in the Nether, in every 256x256 block area. Choose how many chests appear and how good the loot is in the settings.",
 	"authors": [
 		"ZacMods"
 	],

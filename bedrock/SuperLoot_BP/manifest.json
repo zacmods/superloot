@@ -2,9 +2,9 @@
   "format_version": 3,
   "header": {
     "name": "SuperLoot",
-    "description": "Loot chests on the surface and in large caves. Change amounts and loot quality in this pack's settings.",
+    "description": "Loot chests on the surface, in large caves and in the Nether. Change amounts and loot quality in this pack's settings.",
     "uuid": "fbf5a86f-7771-4735-bf81-7889e6898687",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "min_engine_version": "1.26.60"
   },
   "modules": [
@@ -13,7 +13,7 @@
       "type": "script",
       "language": "javascript",
       "uuid": "05281ee8-6315-4013-af57-82dbaaba148f",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "entry": "scripts/main.js"
     }
   ],
@@ -32,7 +32,7 @@
   "settings": [
     {
       "type": "label",
-      "text": "Chests in every 256x256 block area. Changes apply to areas you haven't been near yet."
+      "text": "Chests in every 256x256 block area (128x128 in the Nether). Changes apply to areas you haven't been near yet."
     },
     {
       "type": "dropdown",
@@ -50,6 +50,18 @@
       "type": "dropdown",
       "name": "superloot:cave_chests",
       "text": "Cave Chests",
+      "options": [
+        { "name": "off", "text": "Off" },
+        { "name": "low", "text": "Low (0-1)" },
+        { "name": "medium", "text": "Medium (1-2)" },
+        { "name": "high", "text": "High (2-3)" }
+      ],
+      "default": "medium"
+    },
+    {
+      "type": "dropdown",
+      "name": "superloot:nether_chests",
+      "text": "Nether Chests",
       "options": [
         { "name": "off", "text": "Off" },
         { "name": "low", "text": "Low (0-1)" },

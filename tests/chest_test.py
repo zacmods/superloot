@@ -126,7 +126,8 @@ def block_at(chunks, x, y, z):
                 n = (y & 15) << 8 | (z & 15) << 4 | (x & 15)
                 index = (states["data"][n // per_long] >> (n % per_long * bits)) & ((1 << bits) - 1)
             entry = palette[index]
-            name = entry if isinstance(entry, str) else entry.get("Name") or entry.get("name") or str(entry)
+            # 26.4 saves blocks in their default state as just a name, and others as {"id", "properties"}.
+            name = entry if isinstance(entry, str) else entry.get("id") or entry.get("Name") or str(entry)
             return name.removeprefix("minecraft:")
     return "air"
 

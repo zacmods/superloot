@@ -105,20 +105,21 @@ That writes `build/SuperLoot.mcaddon`. Open it on the device that runs Minecraft
 
 ### Settings
 
-The settings live in the pack (select SuperLoot in a world's Behavior Packs screen and open its settings), and match the Java settings screen, except that Nether chests are only in the Java version for now:
+The settings live in the pack (select SuperLoot in a world's Behavior Packs screen and open its settings), and match the Java settings screen:
 
 | Setting | Options |
 |---|---|
 | Surface Chests | Off · Low (0-1) · **Medium (1-2)** · High (2-3) |
 | Cave Chests | Off · Low (0-1) · **Medium (1-2)** · High (2-3) |
+| Nether Chests | Off · Low (0-1) · **Medium (1-2)** · High (2-3) |
 | Loot Quality | **Common** · Mixed (about 1 chest in 4 is rare) · Rare |
 
 ### How the Bedrock version works
 
 Bedrock add-ons can't take part in world generation, so the script does it like this:
-- **Plans:** the world is split into 256×256 block areas. The first time a player comes near an area, the script decides its chests, using the settings at that moment, and saves that plan in the world.
+- **Plans:** the world is split into 256×256 block areas (128×128 in the Nether). The first time a player comes near an area, the script decides its chests, using the settings at that moment, and saves that plan in the world.
 - **Placing:** each chest is placed when its chunk is loaded 3 to 8 chunks from a player.
-- **Retries:** if a chest's chunk doesn't work out, it tries other chunks in the same area: 4 for surface chests and 8 for cave chests.
+- **Retries:** if a chest's chunk doesn't work out, it tries other chunks in the same area: 4 for surface chests and 8 for cave and Nether chests.
 
 The spot rules are the Java ones:
 - **Surface:** the first solid ground below the top block, skipping leaves and logs, so chests end up under trees.

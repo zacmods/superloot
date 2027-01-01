@@ -65,12 +65,29 @@ def check(dimension, prefix, fewest, most):
             raise SystemExit(f'The chest at {x} {y} {z} is at a bad height')
     if good != len(found) or not fewest <= len(found) <= most:
         raise SystemExit(f'{dimension}: {good} of {len(found)} chests were right; expected {fewest} to {most} chests')
-    for quality in ('common', 'rare'):
-        if 'Dropped' not in run(f'loot spawn 5130 200 5130 loot superloot:chests/{prefix}{quality}'):
-            raise SystemExit(f'The {prefix}{quality} loot table did not give any items')
+
+
+def check_loot(table):
+    """Fills a chest many times: stack sizes, enchantments and potion types are silently dropped if the game can't read them."""
+    biggest = 0
+    for _ in range(40):
+        run('setblock 5130 250 5130 minecraft:air')
+        run('setblock 5130 250 5130 minecraft:chest')
+        run(f'loot insert 5130 250 5130 loot superloot:chests/{table}')
+        items = run('data get block 5130 250 5130 Items')
+        biggest = max([biggest] + [int(n) for n in re.findall(r'[Cc]ount: (\d+)', items)])
+        if '"minecraft:book"' in items:
+            raise SystemExit(f'{table}: a book has no enchantment: {items}')
+        if '"minecraft:potion"' in items and 'fire_resistance' not in items:
+            raise SystemExit(f'{table}: a potion is not fire resistance: {items}')
+    run('setblock 5130 250 5130 minecraft:air')
+    if biggest < 4:
+        raise SystemExit(f'{table}: stack sizes are ignored (the biggest stack was {biggest})')
 
 
 # The settings are on High: 2-3 chests of each kind per area.
 check('overworld', '', 1, 6)
 check('the_nether', 'nether_', 6, 12)
+for table in ('common', 'rare', 'nether_common', 'nether_rare'):
+    check_loot(table)
 print('All chests and all four loot tables are good')
